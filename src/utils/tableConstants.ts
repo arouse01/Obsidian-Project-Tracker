@@ -34,7 +34,8 @@ export const PROJ_COLS = {
 		groupable: false,
 		tableGroup: "Project",
 		minWidth: "250px",
-		maxWidth: "300px"
+		width: "350px",
+		maxWidth: "450px"
 	},
 	"primary": {
 		label: "Client",
@@ -42,6 +43,7 @@ export const PROJ_COLS = {
 		groupable: true,
 		tableGroup: "Project",
 		minWidth: "150px",
+		width: "225px",
 		maxWidth: "300px"
 	},
 	"progress": {
@@ -49,14 +51,14 @@ export const PROJ_COLS = {
 		sortable: false,
 		centered: true,
 		groupable: false,
-		width: "80px",
+		width: "90px",
 		tableGroup: "Project"
 	},
 	"hoursToday": {
 		label: "Today",
 		sortable: false,
 		groupable: false,
-		minWidth: "45px",
+		minWidth: "55px",
 		tableGroup: "Hours worked",
 		centered: true
 	},
@@ -80,15 +82,15 @@ export const PROJ_COLS = {
 		label: "",
 		sortable: false,
 		groupable: false,
-		width: "50px",
+		width: "60px",
 		tableGroup: "Session",
 		centered: true
 	},
-	"sessionAt": {
+	"sessionOptions": {
 		label: "",
 		sortable: false,
 		groupable: false,
-		width: "55px",
+		width: "30px",
 		tableGroup: "Session",
 		centered: true
 	},
@@ -295,11 +297,11 @@ export const TIME_COLS = {
 		label: "",
 		sortable: false,
 		groupable: false,
-		minWidth: "40px",
+		minWidth: "60px",
 		centered: true,
 		tableGroup: "session"
 	},
-	"sessionAt": {
+	"sessionOptions": {
 		label: "",
 		sortable: false,
 		groupable: false,

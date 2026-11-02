@@ -552,7 +552,8 @@ export class TimeDashboardView extends ItemView {
 				}
 
 			case 'sessionStart': {
-					const button = new ButtonComponent(cell)
+				const cellDiv = cell.createDiv({ cls: "centered-cell" })
+				const button = new ButtonComponent(cellDiv)
 					.setButtonText(activeSession ? "Stop" : "Start")
 					.setClass("dashboard")
 					.onClick(async () => {
@@ -563,6 +564,155 @@ export class TimeDashboardView extends ItemView {
 						}
 						void this.updateTimeRows()
 					})
+				button.buttonEl.addEventListener("contextmenu", (event) => {
+						event.preventDefault();
+
+						// right-click menu
+						const menu = new Menu();
+
+						menu.addItem((item) => {
+							item.setTitle(activeSession ? "Stop at" : "Start at")
+								.onClick(async () => {
+									if (activeSession) {
+										new TimeModal(this.app, {
+											mode: 'stop',
+											session: {
+												projectName: project.name,
+												startTime: activeSession.start
+											},
+											onSubmit: async (timestamp: Date) => {
+												await this.timeTracker.stopSessions(
+													timestamp,
+													project
+												);
+												void this.updateTimeRows()
+											}
+										}).open();
+									} else {
+										new TimeModal(this.app, {
+											mode: 'start',
+											projectPath: project.file.path,
+											onSubmit: async (timestamp: Date) => {
+												await this.timeTracker.startProjectSession(
+													project,
+													timestamp
+												);
+												void this.updateTimeRows()
+											}
+										}).open();
+									}
+								});
+						});
+
+						menu.addItem((item) => {
+							item.setTitle("Add session")
+								.onClick(async () => {
+									new TimeModal(this.app, {
+										mode: 'add',
+										projectPath: project.file.path,
+										onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
+											await this.timeTracker.addCompleteSession(
+												project,
+												startTimestamp,
+												stopTimestamp
+											);
+											void this.updateTimeRows()
+										}
+									}).open();
+								});
+						});
+
+						menu.showAtMouseEvent(event);
+					})
+
+
+				new ButtonComponent(cellDiv)
+					.setIcon("chevron-down")
+					// .setButtonText(activeSession ? "Stop at" : "Start at")
+					.setClass("dashboard")
+					.onClick((event: MouseEvent) => {
+						// event.preventDefault();
+
+						const menu = new Menu();
+
+						menu.addItem((item) => {
+							item.setTitle(activeSession ? "Stop" : "Start")
+								.onClick(async () => {
+									if (activeSession) {
+										await this.timeTracker.stopSessions(undefined, project)
+									} else {
+										await this.timeTracker.startProjectSession(project)
+									}
+									void this.updateTimeRows()
+								});
+						});
+
+						menu.addItem((item) => {
+							item.setTitle(activeSession ? "Stop at" : "Start at")
+								.onClick(async () => {
+									if (activeSession) {
+										new TimeModal(this.app, {
+											mode: 'stop',
+											session: {
+												projectName: project.name,
+												startTime: activeSession.start
+											},
+											onSubmit: async (timestamp: Date) => {
+												await this.timeTracker.stopSessions(
+													timestamp,
+													project
+												);
+												void this.updateTimeRows()
+											}
+										}).open();
+									} else {
+										new TimeModal(this.app, {
+											mode: 'start',
+											projectPath: project.file.path,
+											onSubmit: async (timestamp: Date) => {
+												await this.timeTracker.startProjectSession(
+													project,
+													timestamp
+												);
+												void this.updateTimeRows()
+											}
+										}).open();
+									}
+								});
+						});
+
+						menu.addItem((item) => {
+							item.setTitle("Add session")
+								.onClick(async () => {
+									new TimeModal(this.app, {
+										mode: 'add',
+										projectPath: project.file.path,
+										onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
+											await this.timeTracker.addCompleteSession(
+												project,
+												startTimestamp,
+												stopTimestamp
+											);
+											void this.updateTimeRows()
+										}
+									}).open();
+								});
+						});
+
+						menu.showAtMouseEvent(event);
+					})
+
+				/*const button = new ButtonComponent(cell)
+				.setButtonText(activeSession ? "Stop" : "Start")
+				.setClass("dashboard")
+				.onClick(async () => {
+					if (activeSession) {
+						await this.timeTracker.stopSessions(undefined, project)
+					} else {
+						await this.timeTracker.startProjectSession(project)
+					}
+					void this.updateTimeRows()
+				})
 
 				button.buttonEl.addEventListener("contextmenu", (event) => {
 					event.preventDefault();
@@ -624,11 +774,11 @@ export class TimeDashboardView extends ItemView {
 
 					menu.showAtMouseEvent(event);
 				})
-				cell.title = `Right-click for more options`
+				cell.title = `Right-click for more options`*/
 				break;
 			}
 
-			case 'sessionAt':
+			case 'sessionOptions':
 				new ButtonComponent(cell)
 					.setButtonText(activeSession ? "Stop at" : "Start at")
 					.setClass("button")
