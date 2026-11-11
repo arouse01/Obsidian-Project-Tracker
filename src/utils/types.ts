@@ -407,3 +407,4 @@ export interface CreateAllocRequest {
 	dateKey: DateKey;
 	allocations: Record<string, number>;
 }
+

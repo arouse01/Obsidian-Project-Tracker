@@ -27,6 +27,7 @@ import {
 import { TimeDashboardView } from '@/time/timeDashboard';
 import { TrackerView } from '@/trackerView';
 import { NoteManager } from '@/notes/noteManager';
+import { WorkspaceManager } from './utils/workspaceManager';
 // import path from "node:path";
 
 
@@ -39,6 +40,7 @@ export default class ProjectTrackerPlugin extends Plugin {
 	todoManager!: TodoManager;
 	noteManager!: NoteManager;
 	statusBar!: HTMLElement;
+	workspaceManager!: WorkspaceManager;
 	private timeoutId: number | null = null
 
 	async onload() {
@@ -81,6 +83,9 @@ export default class ProjectTrackerPlugin extends Plugin {
 			this.app,
 			this.projectManager
 		)
+
+		this.workspaceManager = new WorkspaceManager(this)
+		await this.workspaceManager.initialize()
 
 		this.registerView(
 			VIEW_TYPE_TRACKER,
