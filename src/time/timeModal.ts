@@ -8,12 +8,17 @@ import { SessionContext } from '@/utils/types';
 import { formatMinutesToDuration } from '@/utils/utils'
 
 
+interface durationFields {
+	hour: HTMLInputElement;
+	minute: HTMLInputElement;
+}
 
 export class TimeModal extends Modal {
 
 	private timestampStartInput!: HTMLInputElement;
 	private timestampStopInput!: HTMLInputElement;
-	private durationInput!: HTMLInputElement;
+	private durationInputHour!: HTMLInputElement;
+	private durationInputMinute!: HTMLInputElement;
 
 	private startTime: Date | undefined;
 
@@ -97,20 +102,26 @@ export class TimeModal extends Modal {
 			case "start":
 				this.timestampStartInput = this.createTimestampField(parent, "start", true)
 				break;
-			case "stop":
+			case "stop": {
 				this.timestampStopInput = this.createTimestampField(parent, "stop", true)
-				this.durationInput = this.createDurationField(parent)!
+				const { hour, minute } = this.createDurationField(parent)!
+				this.durationInputHour = hour;
+				this.durationInputMinute = minute;
 				this.updateDurationFromStopTimestamp()
 				break;
+			}
 			case "stopAll":
 				this.timestampStopInput = this.createTimestampField(parent, "stop", true)
 				break;
-			case "add":
+			case "add": {
 				this.timestampStartInput = this.createTimestampField(parent, "start");
 				this.timestampStopInput = this.createTimestampField(parent, "stop");
-				this.durationInput = this.createDurationField(parent)!
+				const { hour, minute } = this.createDurationField(parent)!
+				this.durationInputHour = hour;
+				this.durationInputMinute = minute;
 				this.updateDurationFromStopTimestamp()
 				break;
+			}
 		}
 	}
 
@@ -152,7 +163,7 @@ export class TimeModal extends Modal {
 		 return field
 	}
 
-	createDurationField(parent: HTMLElement): HTMLInputElement | null {
+	createDurationField(parent: HTMLElement): durationFields | null {
 		// duration field only created for "stop" and "add" modes
 		if (this.options.mode !== "stop" &&
 			this.options.mode !== "add") {
@@ -160,15 +171,75 @@ export class TimeModal extends Modal {
 		}
 
 		const fieldDiv = parent.createDiv();
-
 		fieldDiv.createEl("label", { text: "Duration" });
-		const field = fieldDiv.createEl("input", { type: "text" });
 
-		field.addEventListener("change", () => {
+		const durationDiv = parent.createDiv({ cls: "hour-minute-box" });
+		const hoursField = durationDiv.createEl("input", { type: "text", cls: "hour-minute-field", value: "hh" });
+		hoursField.inputMode = "numeric";
+		// hoursField.maxLength = 3
+		hoursField.setCssStyles({textAlign: "right"})
+		durationDiv.createEl("label", { text: ":" });
+		const minutesField = durationDiv.createEl("input", { type: "text", cls: "hour-minute-field", value: "mm" });
+		minutesField.inputMode = "numeric";
+		minutesField.maxLength = 2
+
+		// update end timestamp
+		hoursField.addEventListener("change", () => {
 			this.updateStopTimestampFromDuration()			
 		});
+		minutesField.addEventListener("change", () => {
+			this.updateStopTimestampFromDuration()
+		});
 
-		return field
+		// navigation and handling of values
+		hoursField.addEventListener("click", () => {
+			if (hoursField.value === "hh") {
+				hoursField.select()
+			}
+		})
+		hoursField.addEventListener("keydown", (event: KeyboardEvent) => {
+			if (event.key === "ArrowRight" &&
+				hoursField.selectionStart === hoursField.value.length) {
+				event.preventDefault();
+				minutesField.focus();
+				minutesField.setSelectionRange(0, 0);
+				return
+			}
+			
+		});
+		hoursField.addEventListener("input", () => {
+			const value = hoursField.value
+
+			if (value.length >= 2) {
+				// hours have been entered, move to minutes field
+				this.updateStopTimestampFromDuration()
+				minutesField.focus();
+				minutesField.setSelectionRange(0, 3);
+			}
+
+		});
+
+		minutesField.addEventListener("click", () => {
+			if (minutesField.value === "minutes") {
+				minutesField.select()
+			}
+		})
+		minutesField.addEventListener("keydown", (event: KeyboardEvent) => {
+			if (event.key === "ArrowLeft" &&
+				minutesField.selectionStart === minutesField.value.length) {
+				event.preventDefault();
+				hoursField.focus();
+				hoursField.setSelectionRange(3, 3);
+			}
+		});
+		minutesField.addEventListener("input", () => {
+			const value = Number(minutesField.value)
+			if (value > 59) {
+				minutesField.value = "59";
+				minutesField.select();
+			}
+		})
+		return { hour: hoursField, minute: minutesField }
 	}
 
 	private durationStringtoMs(value: string): number | null {
@@ -204,7 +275,12 @@ export class TimeModal extends Modal {
 
 	private updateStopTimestampFromDuration(): void {
 		if (this.startTime) {
-			const durationMs = this.durationStringtoMs(this.durationInput.value)
+			// const durationMs = this.durationStringtoMs(this.durationInput.value)
+			// const durationMinParse = isNaN(this.durationInputMinute.valueAsNumber) : 0 ? this.durationInputMinute.valueAsNumber
+			const hourNumber = Number(this.durationInputHour.value)
+			const minuteNumber = Number(this.durationInputMinute.value)
+			const durationMin = (isNaN(hourNumber) ? 0 : hourNumber) * 60 + (isNaN(minuteNumber) ? 0 : minuteNumber)
+			const durationMs = durationMin * 60 * 1000
 			if (durationMs === null) {
 				return;
 			}
@@ -221,7 +297,11 @@ export class TimeModal extends Modal {
 			!isNaN(endTime.getTime())
 		) {
 			const durationMinutes = Math.round((endTime.getTime() - this.startTime.getTime()) / (60 * 1000)) // round to nearest minute so duration doesn't return fractions
-			this.durationInput.value = formatMinutesToDuration(durationMinutes)
+			if (durationMinutes > 0) {
+				this.durationInputHour.value = String(Math.floor(durationMinutes / 60)).padStart(2, '0')
+				this.durationInputMinute.value = String(durationMinutes % 60).padStart(2, '0')
+			}
+			// this.durationInput.value = formatMinutesToDuration(durationMinutes)
 		}
 	}
 

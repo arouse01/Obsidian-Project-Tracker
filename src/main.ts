@@ -3,12 +3,12 @@ import {
 	Editor,
 	MarkdownView,
 	MarkdownFileInfo,
-    // TFolder,
-    FileSystemAdapter,
-    Notice,
-    TFile,
-    Platform,
-    normalizePath
+	// TFolder,
+	FileSystemAdapter,
+	Notice,
+	TFile,
+	Platform,
+	normalizePath
 } from 'obsidian';
 import {
 	DEFAULT_SETTINGS,
@@ -20,7 +20,7 @@ import { TimeTracker } from '@/time/timeTracker';
 import { IssueTracker } from '@/issues/issueTracker'
 import { TodoManager } from '@/todos/todoTracker'
 import {
-    DATA_FILES,
+	DATA_FILES,
 	TIME_DASHBOARD_VIEW_TYPE,
 	VIEW_TYPE_TRACKER
 } from '@/utils/constants'
@@ -85,7 +85,7 @@ export default class ProjectTrackerPlugin extends Plugin {
 		)
 
 		this.workspaceManager = new WorkspaceManager(this)
-		await this.workspaceManager.initialize()
+		this.workspaceManager.initialize()
 
 		this.registerView(
 			VIEW_TYPE_TRACKER,

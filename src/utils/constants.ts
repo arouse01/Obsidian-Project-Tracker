@@ -1,8 +1,8 @@
 export const DATA_FILES = {
-	timeLog: "timeLog.json",
-	timeAllocations: "timeAllocLog.json",
-	todoList: 'todoList.json',
-	notifications: 'notificationLog.json'
+    timeLog: "timeLog.json",
+    timeAllocations: "timeAllocLog.json",
+    todoList: 'todoList.json',
+    notifications: 'notificationLog.json'
 } as const
 
 export const PROJECT_DASHBOARD_VIEW_TYPE = "project-dashboard";

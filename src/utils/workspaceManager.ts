@@ -1,10 +1,9 @@
 import {
 	Plugin,
 	Workspace,
-	TFile,
+	// TFile,
     DataAdapter,
-    WorkspaceLeaf,
-    ViewState
+    WorkspaceLeaf
 } from 'obsidian';
 import { CreateModalRequest, ModalContext } from './types';
 import { GenericModal } from './genericModal';
@@ -49,7 +48,7 @@ export class WorkspaceManager {
 	private workspace: Workspace;
 	private workspaceSelector!: HTMLSelectElement;
 	currentWorkspace: string | undefined;
-	private workspacePath: string;
+	// private workspacePath: string;
 	private workspacesPath: string;
 
 	private adapter: DataAdapter;
@@ -59,25 +58,13 @@ export class WorkspaceManager {
 		this.plugin = plugin;
 		this.workspace = plugin.app.workspace
 		this.workspacesPath = `${this.plugin.app.vault.configDir}/workspaces.json`;
-		this.workspacePath = `${this.plugin.app.vault.configDir}/workspace.json`;
+		// this.workspacePath = `${this.plugin.app.vault.configDir}/workspace.json`;
 		this.adapter = this.plugin.app.vault.adapter;
 	}
 
 	initialize(): void {
-		const label = this.plugin.addStatusBarItem()
-		label.createEl("label", {
-			text: "Workspace"
-		});
-		const selector = this.plugin.addStatusBarItem()
-		this.workspaceSelector = selector.createEl("select", {
-			cls: 'dropdown-new'
-		});
-		this.workspaceSelector.addEventListener("change", () => {
-			const name = this.workspaceSelector.value;
-			void this.loadWorkspace(name);
-		})
-
-		void this.updateSelectorValues()
+		void this.createSelector()
+		
 
 		this.plugin.registerEvent(
 			this.workspace.on("layout-change", () => {
@@ -87,6 +74,30 @@ export class WorkspaceManager {
 
 			})
 		);
+	}
+
+	async createSelector() {
+		// separate function so we can put it where we want without having to 
+		const label = this.plugin.addStatusBarItem()
+		label.createEl("label", {
+			text: "Workspace"
+		});
+		const selector = this.plugin.addStatusBarItem()
+		this.workspaceSelector = selector.createEl("select", {
+			cls: 'dropdown-new'
+		});
+		void this.updateSelectorValues()
+
+		const data = await this._loadWorkspacesFile()
+		this.workspaceSelector.value = data.active
+		this.currentWorkspace = data.active
+
+		this.workspaceSelector.addEventListener("change", () => {
+			const name = this.workspaceSelector.value;
+			void this._switchWorkspace(name);
+		})
+
+		
 	}
 
 	private _getTabs(node: WorkspaceNode | undefined): WorkspaceNode | null {
@@ -185,6 +196,7 @@ export class WorkspaceManager {
 		savedWorkspace.active = currentLayout.active as string;
 		savedWorkspace.mtime = new Date().toISOString();
 
+		data.active = name
 		// Write updated data
 		await this.adapter.write(
 			this.workspacesPath,
@@ -237,10 +249,23 @@ export class WorkspaceManager {
 			JSON.stringify(data, null, 2)
 		);
 		await this.updateSelectorValues()
-		await this.loadWorkspace(name)
+		await this._switchWorkspace(name)
 	}
 
-	async loadWorkspace(name: string): Promise<void> {
+	private async _switchWorkspace(name: string): Promise<void> {
+		// in theory this should hide the animations of the tabs being created and destroyed during a workspace switch, but it doesn't work too well
+
+		const workspaceEl = this.workspace.containerEl;
+		workspaceEl.addClass("workspace-switching");
+
+		try {
+			await this._loadWorkspace(name);
+		} finally {
+			workspaceEl.removeClass("workspace-switching");
+		}
+	}
+
+	async _loadWorkspace(name: string): Promise<void> {
 		if (name === "new") {
 			await this._newWorkspaceModal()
 			return	
@@ -252,7 +277,7 @@ export class WorkspaceManager {
 			}
 			return
 		}
-		this.currentWorkspace = name;
+		// this.currentWorkspace = name;
 
 		const data = await this._loadWorkspacesFile()
 		const workspace = data.workspaces[name]
@@ -267,7 +292,7 @@ export class WorkspaceManager {
 			console.error(`No tabs found in workspace "${name}".`);
 			return;
 		}
-
+		
 		this.isSwitchingWorkspace = true;
 
 		try {
@@ -298,7 +323,7 @@ export class WorkspaceManager {
 					? existingLeaves[0]
 					: this.workspace.getLeaf("tab");
 				if (leaf) {
-					await leaf.setViewState(tab.state as ViewState);
+					await leaf.setViewState(tab.state);
 					leaf.setPinned(tab.pinned ?? false);
 
 					restoredLeaves.push(leaf);

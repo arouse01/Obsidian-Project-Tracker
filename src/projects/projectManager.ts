@@ -9,8 +9,8 @@ import {
 	getFrontmatterStringArray,
 	getFrontmatterNumber,
 	setFrontmatterValue,
-    deleteFrontmatterValue,
-    createFileSafely
+	deleteFrontmatterValue,
+	createFileSafely
 } from '@/utils/utils';
 import {
 	ProjectInfo,
@@ -18,7 +18,7 @@ import {
 	ProjectContext,
 	ProjectModalOptions,
 	TimePeriod,
-    TimeTarget
+	TimeTarget
 } from '@/utils/types';
 import {
 	ProjectModal

@@ -5,7 +5,7 @@ import {
 	TFile,
 	MarkdownView,
 	MarkdownFileInfo,
-    Notice
+	Notice
 } from 'obsidian';
 import {
 	IssueTrackerSettings,
@@ -18,7 +18,7 @@ import {
 	PRIORITIES,
 	IssueItem,
 	IssueStatusFilter,
-    IssueSelectModalOptions
+	IssueSelectModalOptions
 } from '@/utils/types';
 import {
 	formatIssueID,
@@ -26,8 +26,8 @@ import {
 	normalizeWikiLink,
 	getFrontmatterString,
 	getFrontmatterStringArray,
-    getFrontmatterNumber,
-    createFileSafely
+	getFrontmatterNumber,
+	createFileSafely
 } from '@/utils/utils';
 import { IssueModal } from '@/issues/issueModal'
 import { MyProjectManager } from '@/projects/projectManager'

@@ -6,11 +6,10 @@ import {
 import {
 	ModalItem,
 	CreateGenericModalOptions,
-    CreateModalRequest
+	CreateModalRequest
 } from '@/utils/types';
 
 export class GenericModal extends Modal {
-
 	private inputs!: HTMLInputElement[];
 
 	constructor(

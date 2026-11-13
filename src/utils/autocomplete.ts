@@ -9,7 +9,7 @@ export class AutocompleteInput extends AbstractInputSuggest<string> {
 	private options: string[]
 	private isEditing = false;
 
-	private selectedIndex = -1;
+	// private selectedIndex = -1;
 
 	constructor(
 		app: App,

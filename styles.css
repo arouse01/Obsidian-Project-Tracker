@@ -598,7 +598,7 @@ hr {
 	height: 30px;
 }
 .dashboard-table td {
-    overflow-wrap: anywhere;
+	overflow-wrap: anywhere;
 }
 .dashboard-table tbody tr:where(:not(.summary-row)):where(:nth-child(even)) {
 	/* alternate row color */
@@ -1083,3 +1083,25 @@ checkbox {
 .allocation-total[data-state="high"] {
 	background: var(--background-modifier-error)
 }
+
+.hour-minute-box {
+	display: flex;
+	align-items: baseline;
+	gap: 1px;
+	width: 70px;
+	border: var(--input-border-width) solid var(--background-modifier-border);
+	border-radius: var(--input-radius);
+}
+.hour-minute-box:focus-within {
+	box-shadow: 0 0 0 var(--input-border-width-focus) var(--background-modifier-border-focus)
+}
+
+input.hour-minute-field {
+	border: none;
+	padding: 0px;
+}
+
+input.hour-minute-field:focus {
+	box-shadow: none;
+}
+

@@ -13,17 +13,17 @@ import {
 	DateKey,
 	SummarySession,
 	// TimePeriod,
-    // TimeTarget,
-    WeeklyTimePlans,
+	// TimeTarget,
+	WeeklyTimePlans,
 	WeeklyAllocation,
 	NotificationRecord,
-    NotificationType,
-    CreateAllocRequest
+	NotificationType,
+	CreateAllocRequest
 } from '@/utils/types';
 import {
 	getDateKey,
 	dateKeyToDate,
-    formatDate
+	formatDate
 } from '@/utils/utils'
 import { IssueTrackerSettings } from '../settings/settings';
 import ProjectTrackerPlugin from '../main';

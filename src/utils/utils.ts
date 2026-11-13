@@ -2,11 +2,11 @@ import {
 	TFile,
 	MetadataCache,
 	App,
-    Vault
+	Vault
 } from 'obsidian';
 import {
 	DateKey,
-    TimePeriod
+	TimePeriod
 } from '@/utils/types';
 
 export async function createFileSafely(
@@ -516,9 +516,9 @@ export function createProgressWheel(p: number): SVGSVGElement {
 		fill.setAttribute(
 			"d",
 			`M ${cx} ${cy - radius}
-             A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius}
-             A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius}
-             Z`
+			 A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius}
+			 A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius}
+			 Z`
 		);
 		fill.setAttribute("class", "progress-max")
 		baseColor = "#f2f200"
