@@ -5,7 +5,6 @@ import {
 	Setting
 } from 'obsidian';
 import { SessionContext } from '@/utils/types';
-import { formatMinutesToDuration } from '@/utils/utils'
 
 
 interface durationFields {
@@ -242,7 +241,7 @@ export class TimeModal extends Modal {
 		return { hour: hoursField, minute: minutesField }
 	}
 
-	private durationStringtoMs(value: string): number | null {
+	/*private durationStringtoMs(value: string): number | null {
 		const [hoursString, minutesString] = value.split(":")
 		const rawHours = Number(hoursString)
 		const rawMinutes = Number(minutesString)
@@ -271,7 +270,7 @@ export class TimeModal extends Modal {
 			return null;
 		}
 		return (hours * 60 + minutes) * 60 * 1000;
-	}
+	}*/
 
 	private updateStopTimestampFromDuration(): void {
 		if (this.startTime) {

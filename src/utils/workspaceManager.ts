@@ -1,47 +1,37 @@
 import {
 	Plugin,
 	Workspace,
-	// TFile,
+	Command,
     DataAdapter,
-    WorkspaceLeaf
+    WorkspaceLeaf,
+    Notice
 } from 'obsidian';
-import { CreateModalRequest, ModalContext } from './types';
+import { CreateModalRequest, ModalContext, SavedWorkspace, WorkspaceNode, WorkspacesData } from './types';
 import { GenericModal } from './genericModal';
 
 
-// Keeping these interfaces here because this whole part depends on Obsidian's built-in Workspaces plugin, and I don't want to break the whole project manager plugin if there's a disagreement with Workspaces
+/*
+/  This script is built on top of Obsidian's built-in Workspaces plugin, but only a small part actually requires 
+/  functionality from that plugin (the workspaces editor window). That part uses the "Manage workspace layouts"
+/  command, but that step is behind a check that the Workspaces plugin is present.
+*/
 
-interface WorkspacesData {
-	workspaces: Record<string, SavedWorkspace>;
-	active: string;
-}
+/* 
+/  The following is not strictly required for functionality of the plugin, but so the IDE doesn't complain
+/  about trying to access `this.plugin.app.commands` when we're trying to open the Workspaces plugin built-in 
+/  "manage workspace layouts" modal
+*/
 
-interface SavedWorkspace {
-	main: WorkspaceNode;
-	left?: WorkspaceNode;
-	right?: WorkspaceNode;
-	"left-ribbon"?: {
-		hiddenItems: Record<string, boolean>;
+declare module 'obsidian' {
+	interface App {
+		commands: {
+			commands: Record<string, Command>;
+			executeCommandById (commandId: string): boolean;
+			listCommands (): Command[];
+		};
 	}
-	active?: string;
-	mtime: string;
 }
 
-interface WorkspaceNode {
-	id: string;
-	type: "split" | "tabs" | "leaf";
-	children?: WorkspaceNode[];
-	currentTab?: number;
-	direction?: string;
-	state?: {
-		type: string;
-		state: Record<string, unknown>;
-		pinned?: boolean;
-		icon?: string;
-		title?: string;
-	};
-	pinned?: boolean;
-}
 
 export class WorkspaceManager {
 	private plugin: Plugin;
@@ -119,35 +109,6 @@ export class WorkspaceManager {
 		return null;
 	}
 
-	async updateSelectorValues(): Promise<void> {
-		this.workspaceSelector.empty()
-
-		const exists = await this.adapter.exists(this.workspacesPath)
-		if (exists) {
-			const content = await this.adapter.read(this.workspacesPath);
-			const data = JSON.parse(content) as WorkspacesData;
-
-			const workspaceNames = Object.keys(data.workspaces)
-			const empty = this.workspaceSelector.createEl("option");
-			empty.value = "None";
-			empty.text = "";
-
-			for (const name of workspaceNames) {
-				const option = this.workspaceSelector.createEl("option");
-				option.value = name;
-				option.text = name;
-			}
-			const option = this.workspaceSelector.createEl("option");
-			option.value = "new";
-			option.text = "(Save as new)";
-		}
-		if (this.currentWorkspace) {
-			this.workspaceSelector.value = this.currentWorkspace
-		} else {
-			this.workspaceSelector.value = ""
-		}
-	}
-
 	async _loadWorkspacesFile(): Promise<WorkspacesData > {
 
 		const exists = await this.adapter.exists(this.workspacesPath)
@@ -205,7 +166,7 @@ export class WorkspaceManager {
 
 	}
 
-	private async  _newWorkspaceModal(): Promise<void> {
+	private async  _newWorkspaceModal(blank: boolean = false): Promise<void> {
 		const context: ModalContext = {
 			items: [
 				{
@@ -219,14 +180,14 @@ export class WorkspaceManager {
 			onSubmit: async (responses: CreateModalRequest) => {
 				const newName = responses.responses[0]
 				if (newName) {
-					await this.addNewWorkspace(newName)
+					await this.addNewWorkspace(newName, blank)
 				}
 
 			}
 		}).open();
 	}
 
-	async addNewWorkspace(name: string): Promise<void> {
+	async addNewWorkspace (name: string, blank: boolean = false): Promise<void> {
 		
 		const data = await this._loadWorkspacesFile()
 
@@ -241,6 +202,15 @@ export class WorkspaceManager {
 			...currentLayout,
 			mtime: new Date().toISOString()
 		} as SavedWorkspace;
+		if (blank) {
+			const main = data.workspaces[name].main
+			const tabs = this._getTabs(main)
+			if (tabs) {
+				tabs.children = [];
+				tabs.currentTab = 0;
+			}
+		}
+		
 
 		data.active = name;
 
@@ -250,6 +220,40 @@ export class WorkspaceManager {
 		);
 		await this.updateSelectorValues()
 		await this._switchWorkspace(name)
+	}
+
+	async updateSelectorValues (): Promise<void> {
+		this.workspaceSelector.empty()
+
+		const exists = await this.adapter.exists(this.workspacesPath)
+		if (exists) {
+			const content = await this.adapter.read(this.workspacesPath);
+			const data = JSON.parse(content) as WorkspacesData;
+
+			const workspaceNames = Object.keys(data.workspaces)
+			const empty = this.workspaceSelector.createEl("option");
+			empty.value = "None";
+			empty.text = "";
+
+			for (const name of workspaceNames) {
+				const option = this.workspaceSelector.createEl("option");
+				option.value = name;
+				option.text = name;
+			}
+
+			this.workspaceSelector.createEl('hr')
+			this.workspaceSelector.createEl("option", { value: "saveAsNew", text: "Save as new..." });
+			this.workspaceSelector.createEl("option", { value: "addNew", text: "Add new workspace..." });
+
+			this.workspaceSelector.createEl('hr')
+
+			this.workspaceSelector.createEl('option', { value: "_options", text: "Workspace editor" })
+		}
+		if (this.currentWorkspace) {
+			this.workspaceSelector.value = this.currentWorkspace
+		} else {
+			this.workspaceSelector.value = ""
+		}
 	}
 
 	private async _switchWorkspace(name: string): Promise<void> {
@@ -266,9 +270,26 @@ export class WorkspaceManager {
 	}
 
 	async _loadWorkspace(name: string): Promise<void> {
-		if (name === "new") {
+		if (name === "saveAsNew") {
 			await this._newWorkspaceModal()
 			return	
+		}
+		if (name === "addNew") {
+			await this._newWorkspaceModal(true)
+			return
+		}
+		if (name === "_options") {
+			const manageCommand = this.plugin.app.commands.listCommands()
+				.find(cmd => cmd.name.includes("Manage workspace layouts"));
+			if (manageCommand) {
+				// Note app.commands is undocumented so requires the module augmentation at the top of this file to not show up as an error
+				this.plugin.app.commands.executeCommandById(manageCommand.id);
+			} else {
+				new Notice("Workspaces plugin not detected, unable to open built-in manager window")
+			}
+				
+			
+			return
 		}
 		if (name === "None") {
 			if (this.currentWorkspace) {

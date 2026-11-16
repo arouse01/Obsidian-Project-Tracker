@@ -408,3 +408,35 @@ export interface CreateAllocRequest {
 	allocations: Record<string, number>;
 }
 
+// Workspaces
+export interface WorkspacesData {
+	workspaces: Record<string, SavedWorkspace>;
+	active: string;
+}
+
+export interface SavedWorkspace {
+	main: WorkspaceNode;
+	left?: WorkspaceNode;
+	right?: WorkspaceNode;
+	"left-ribbon"?: {
+		hiddenItems: Record<string, boolean>;
+	}
+	active?: string;
+	mtime: string;
+}
+
+export interface WorkspaceNode {
+	id: string;
+	type: "split" | "tabs" | "leaf";
+	children?: WorkspaceNode[];
+	currentTab?: number;
+	direction?: string;
+	state?: {
+		type: string;
+		state: Record<string, unknown>;
+		pinned?: boolean;
+		icon?: string;
+		title?: string;
+	};
+	pinned?: boolean;
+}
