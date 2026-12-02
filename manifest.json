@@ -1,7 +1,7 @@
 {
 	"id": "project-tracker",
 	"name": "Project Tracker",
-	"version": "1.37.0",
+	"version": "1.38.0",
 	"minAppVersion": "1.13.0",
 	"description": "Project tracking plugin that tracks issues, todos, and project-relevant files, as well as time spent on each project.",
 	"author": "Sophisticated Sea Lion Productions",

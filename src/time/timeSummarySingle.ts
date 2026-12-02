@@ -32,6 +32,7 @@ import {
 	TimeSummaryTable
 } from '@/time/timeSummaryTable'
 import { GenericModal } from '@/utils/genericModal';
+import ProjectTrackerPlugin from '../main';
 
 
 interface ProgressSection {
@@ -89,6 +90,7 @@ export class TimeSummarySingle extends Component {
 		private selectedProjectPath: string,
 		target: HTMLDivElement,
 		private app: App,
+		private plugin: ProjectTrackerPlugin,
 		private timeTracker: TimeTracker,
 		private projectManager: MyProjectManager,
 		period: SummaryPeriod = "week",
@@ -114,6 +116,11 @@ export class TimeSummarySingle extends Component {
 		this.registerEvent(
 			this.timeTracker.on("time-tracker-updated", () => {
 				// when a session is started, stopped, or a whole one is added
+				void this.refreshDashboard()
+			})
+		);
+		this.registerEvent(
+			this.plugin.events.on("settings-updated", () => {
 				void this.refreshDashboard()
 			})
 		);

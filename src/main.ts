@@ -8,7 +8,8 @@ import {
 	Notice,
 	TFile,
 	Platform,
-	normalizePath
+	normalizePath,
+    Events
 } from 'obsidian';
 import {
 	DEFAULT_SETTINGS,
@@ -27,7 +28,7 @@ import {
 import { TimeDashboardView } from '@/time/timeDashboard';
 import { TrackerView } from '@/trackerView';
 import { NoteManager } from '@/notes/noteManager';
-import { WorkspaceManager } from './utils/workspaceManager';
+import { WorkspaceManager } from '@/utils/workspaceManager';
 // import path from "node:path";
 
 
@@ -41,6 +42,7 @@ export default class ProjectTrackerPlugin extends Plugin {
 	noteManager!: NoteManager;
 	statusBar!: HTMLElement;
 	workspaceManager!: WorkspaceManager;
+	events = new Events();
 	private timeoutId: number | null = null
 
 	async onload() {
@@ -105,6 +107,8 @@ export default class ProjectTrackerPlugin extends Plugin {
 				this.projectManager
 			)
 		);
+
+		
 
 		this.addCommand({
 			id: "open-tracker-dashboard",
@@ -497,6 +501,7 @@ export default class ProjectTrackerPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+		this.events.trigger("settings-updated")
 	}
 }
 

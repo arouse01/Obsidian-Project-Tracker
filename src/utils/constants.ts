@@ -5,6 +5,14 @@ export const DATA_FILES = {
     notifications: 'notificationLog.json'
 } as const
 
+export const ROUNDING_TYPES = {
+	none: 'None',
+	up: 'Round up',
+	down: 'Round down',
+	near: 'Nearest',
+	out: 'Out'
+} as const
+
 export const PROJECT_DASHBOARD_VIEW_TYPE = "project-dashboard";
 export const PROJECT_SINGLE_VIEW_TYPE = "project-single";
 export const TODO_DASHBOARD_VIEW_TYPE = "todo-dashboard";

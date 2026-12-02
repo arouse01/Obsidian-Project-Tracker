@@ -15,6 +15,7 @@ import { TimeSummarySingle } from '@/time/timeSummarySingle';
 import { ProjectInfoSingle } from '@/projects/projectInfoDashboard';
 import { NoteDashboard } from '@/notes/noteDashboard';
 import { NoteManager } from '@/notes/noteManager';
+import ProjectTrackerPlugin from '../main';
 
 const DASHBOARD_TABS = ["Todos", "Issues", "Meeting notes", "Other project notes"] as const;
 type DashboardTab = typeof DASHBOARD_TABS[number];
@@ -45,6 +46,7 @@ export class ProjectSingleView extends Component {
 	constructor(
 		private container: HTMLElement,
 		private app: App,
+		private plugin: ProjectTrackerPlugin,
 		private timeTracker: TimeTracker,
 		private projectManager: MyProjectManager,
 		private issueTracker: IssueTracker,
@@ -463,6 +465,7 @@ export class ProjectSingleView extends Component {
 				this.selectedProject,
 				this.timeEl,
 				this.app,
+				this.plugin,
 				this.timeTracker,
 				this.projectManager,
 				"week",

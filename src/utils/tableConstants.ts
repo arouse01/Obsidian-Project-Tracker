@@ -46,8 +46,16 @@ export const PROJ_COLS = {
 		width: "225px",
 		maxWidth: "300px"
 	},
-	"progress": {
+	"weekProgress": {
 		label: "Weekly Progress",
+		sortable: false,
+		centered: true,
+		groupable: false,
+		width: "90px",
+		tableGroup: "Project"
+	},
+	"monthProgress": {
+		label: "Monthly Progress",
 		sortable: false,
 		centered: true,
 		groupable: false,
@@ -107,6 +115,7 @@ export const PROJ_COLS = {
 		sortable: false,
 		groupable: false,
 		width: "60px",
+		minWidth: "60px",
 		tableGroup: "Actions",
 		centered: true
 	},
@@ -115,6 +124,7 @@ export const PROJ_COLS = {
 		sortable: false,
 		groupable: false,
 		width: "60px",
+		minWidth: "60px",
 		tableGroup: "Actions",
 		centered: true
 	},
@@ -190,7 +200,7 @@ export const TODO_COLS = {
 		sortable: true,
 		groupable: true,
 		centered: false,
-		minWidth: "120px"
+		minWidth: "140px"
 	},
 	"dueDate": {
 		label: "Due",
@@ -261,13 +271,21 @@ export const TIME_COLS = {
 		minWidth: "175px",
 		tableGroup: "project"
 	},
-	"progress": {
-		label: "Progress",
+	"weekProgress": {
+		label: "Weekly Progress",
 		sortable: false,
 		centered: true,
 		groupable: false,
-		width: "75px",
-		tableGroup: "project"
+		width: "90px",
+		tableGroup: "Project"
+	},
+	"monthProgress": {
+		label: "Monthly Progress",
+		sortable: false,
+		centered: true,
+		groupable: false,
+		width: "90px",
+		tableGroup: "Project"
 	},
 	"hoursToday": {
 		label: "Today",

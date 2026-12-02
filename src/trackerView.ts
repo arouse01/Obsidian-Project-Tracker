@@ -143,6 +143,7 @@ export class TrackerView extends ItemView {
 		this.singleProjectDashboard = new ProjectSingleView(
 			singleProjectEl,
 			this.app,
+			this.plugin,
 			this.plugin.timeTracker,
 			this.plugin.projectManager,
 			this.plugin.issueTracker,

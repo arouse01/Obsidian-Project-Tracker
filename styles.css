@@ -1037,7 +1037,9 @@ checkbox {
 .test-css-loading {
 	outline: 5px solid red !important;
 }
-
+.cell-no-pad {
+	padding: 0px 0px !important;
+}
 
 .progress-track {
 	fill: var(--background-secondary);

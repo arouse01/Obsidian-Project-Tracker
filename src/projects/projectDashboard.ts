@@ -838,17 +838,14 @@ export class ProjectDashboardView extends Component {
 					"primary",
 					"sessionStatus",
 					"project",
-					"progress",
+					"weekProgress",
+					"monthProgress",
 					"hoursToday",
 					"hoursWeek",
 					"hoursMonth",
 					"sessionStart",
-					// "sessionOptions",
-					// "sessionAdd",
 					"action",
-					// "newMeeting",
-					// "newIssue",
-					// "newTodo"
+
 				]
 				break;
 			case 'none':
@@ -856,13 +853,12 @@ export class ProjectDashboardView extends Component {
 					"sessionStatus",
 					"project",
 					"primary",
-					"progress",
+					"weekProgress",
+					"monthProgress",
 					"hoursToday",
 					"hoursWeek",
 					"hoursMonth",
 					"sessionStart",
-					// "sessionOptions",
-					// "sessionAdd",
 					"action"
 				]
 				break;
@@ -1018,10 +1014,12 @@ tags:
 					break;
 				}
 
-			case "progress":
+			case "weekProgress":
 				{
-					cell.addClass("time-progress-cell")
-					const progressDiv = cell.createDiv({ cls: "active-indicator" })
+					cell.addClass("cell-no-pad")
+					const cellDiv = cell.createDiv()
+					cellDiv.addClass("time-progress-cell")
+					const progressDiv = cellDiv.createDiv({ cls: "active-indicator" })
 					// progressDiv.addClass("center-align")
 					let targetMinutes: number
 					try {
@@ -1043,15 +1041,15 @@ tags:
 						
 						
 						
-						const textDiv = cell.createDiv({ cls: "font-size-10" })
+						const textDiv = cellDiv.createDiv({ cls: "font-size-10" })
 						textDiv.appendText(`${currHours}/`)
 						textDiv.createEl('wbr')
 						textDiv.appendText(`${targetHours}h`)
 						const targetText = `${currHours}/${targetHours}h`
 						const percent = Math.round(timePercent * 100)
-						cell.title = `${targetText} (${percent}%)`
+						cellDiv.title = `${targetText} (${percent}%)`
 					}
-					cell.addEventListener("contextmenu", (event) => {
+					cellDiv.addEventListener("contextmenu", (event) => {
 						event.preventDefault();
 
 						// right-click menu
@@ -1088,6 +1086,44 @@ tags:
 
 						menu.showAtMouseEvent(event);
 					})
+					break
+				}
+
+			case "monthProgress":
+				{
+					cell.addClass("cell-no-pad")
+					const cellDiv = cell.createDiv()
+					cellDiv.addClass("time-progress-cell")
+					const progressDiv = cellDiv.createDiv({ cls: "active-indicator" })
+					// progressDiv.addClass("center-align")
+					let targetMinutes: number
+					try {
+						targetMinutes = (this.timeTracker.monthlyTimePlans[project.file.path] ?? 0) * 60
+					} catch {
+						targetMinutes = 0
+					}
+					
+					
+					if (targetMinutes > 0) {
+
+						const monthMinutes = this.timeSummaries.month.project.get(project.file.path) ?? 0;
+						// const targetMinutes = (this.timeTracker.currWeekAllocations[project.file.path] ?? 0) * 60
+						const timePercent = monthMinutes / targetMinutes
+						const span = progressDiv.createSpan();  //⏲
+						span.appendChild(createProgressWheel(timePercent))
+
+						const currHours = formatMinutesToDuration(monthMinutes, "hours")
+						const targetHours = formatMinutesToDuration(targetMinutes, "hours")
+
+						const textDiv = cellDiv.createDiv({ cls: "font-size-10" })
+						textDiv.appendText(`${currHours}/`)
+						textDiv.createEl('wbr')
+						textDiv.appendText(`${targetHours}h`)
+						const targetText = `${currHours}/${targetHours}h`
+						const percent = Math.round(timePercent * 100)
+						cellDiv.title = `${targetText} (${percent}%)`
+					}
+					
 					break
 				}
 			case "project":

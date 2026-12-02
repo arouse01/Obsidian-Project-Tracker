@@ -104,6 +104,11 @@ export class TimeDashboardView extends ItemView {
 			})
 		);
 		this.registerEvent(
+			this.plugin.events.on("settings-updated", () => {
+				void this.updateDashboard()
+			})
+		);
+		this.registerEvent(
 			this.timeTracker.on("time-allocations-updated", () => {
 				// when a session is started, stopped, or a whole one is added
 				void this.updateDashboard()
@@ -246,7 +251,7 @@ export class TimeDashboardView extends ItemView {
 		const colOrder: TimeColumnField[] = [
 			"sessionStatus",
 			"project",
-			"progress",
+			"weekProgress",
 			"hoursToday",
 			"hoursWeek",
 			"sessionStart"
@@ -462,7 +467,7 @@ export class TimeDashboardView extends ItemView {
 					}
 					break; 
 				}
-			case "progress":
+			case "weekProgress":
 				{
 					cell.addClass("time-progress-cell")
 					const progressDiv = cell.createDiv({ cls: "active-indicator" })

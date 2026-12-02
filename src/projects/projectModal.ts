@@ -120,10 +120,10 @@ export class ProjectModal extends Modal {
 		// 	}
 		// 	input.setAttribute("list","client-options")
 		// }
-		
-		// input.addEventListener("change", () => {
-		// 	this.selectedClient = input.value;
-		// });
+
+		this.clientField.addEventListener("change", () => {
+			this.selectedClient = this.clientField.value;
+		});
 		
 	}
 

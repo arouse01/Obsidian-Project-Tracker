@@ -249,6 +249,8 @@ export interface NotificationRecord {
 	notifiedAt: string
 }
 
+export type MonthlyTimePlans = Record<string, number>;   // project target
+
 // Todo
 export interface TodoItem {
 	id: number;

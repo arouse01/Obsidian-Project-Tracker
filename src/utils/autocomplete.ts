@@ -54,7 +54,7 @@ export class AutocompleteInput extends AbstractInputSuggest<string> {
 
 	selectSuggestion(
 		option: string,
-		evt: MouseEvent | KeyboardEvent
+		//evt: MouseEvent | KeyboardEvent
 	): void {
 		this.setValue(option);
 		this.close()

@@ -18,21 +18,24 @@ import {
 	WeeklyAllocation,
 	NotificationRecord,
 	NotificationType,
-	CreateAllocRequest
+	CreateAllocRequest,
+    MonthlyTimePlans
 } from '@/utils/types';
 import {
 	getDateKey,
 	dateKeyToDate,
 	formatDate
 } from '@/utils/utils'
-import { IssueTrackerSettings } from '../settings/settings';
-import ProjectTrackerPlugin from '../main';
+import { ROUNDING_TYPES } from '@/utils/constants';
+import { IssueTrackerSettings } from '@/settings/settings';
+import ProjectTrackerPlugin from '@/main';
 // import { SummaryGroup } from '@/utils/tableFunctions';
 
 
 export class TimeTracker extends Events {
 	weeklyTimePlans!: WeeklyTimePlans;
 	currWeekAllocations!: WeeklyAllocation;
+	monthlyTimePlans!: MonthlyTimePlans;
 	private refreshInterval: number | undefined = undefined;
 
 	constructor(
@@ -85,6 +88,7 @@ export class TimeTracker extends Events {
 		this.weeklyTimePlans = await this._loadWeeklyTimePlans()
 		// console.log(this.weeklyTimePlans)
 		this.currWeekAllocations = this.getWeeklyAllocations(thisWeek)
+		this.monthlyTimePlans = await this.getMonthlyTargets()
 
 	}
 
@@ -133,7 +137,26 @@ export class TimeTracker extends Events {
 
 	}
 
-	async updateWeeklyAllocation(
+	async getMonthlyTargets (): Promise<MonthlyTimePlans> {
+		// Get targets for projects with monthly goals
+		const projects = this.projectManager.getActiveProjects()
+		const monthlyTargets: MonthlyTimePlans = {}
+		for (const project of projects) {			
+			// check project-specific times
+			const timePeriod = project.targetHours?.period
+			const standingTarget = project.targetHours?.hours ?? 0
+			if (timePeriod === "month") {
+				if (standingTarget > 0) {
+					
+					monthlyTargets[project.file.path] = standingTarget
+
+				}
+			}
+		}
+		return monthlyTargets;
+	}
+
+	async updateWeeklyAllocation (
 		project: ProjectInfo | string,
 		target: number
 	): Promise<void> {
@@ -253,7 +276,10 @@ export class TimeTracker extends Events {
 	): SummarySession[] {
 		// filters whole session array to just those that overlap
 		// for active sessions, get the endDate placeholder once at the beginning rather than risk different end timestamps as the function processes the data
-		const now = new Date(); 
+		const now = new Date();
+
+		const roundingType = this.settings.timeRoundingType
+		const roundingMinutes = this.settings.timeRoundingMinutes
 
 		return sessions.flatMap(session => {
 			const rawEnd = session.end ?? now;
@@ -263,8 +289,16 @@ export class TimeTracker extends Events {
 			if (!session.active && duration < minDuration) {
 				return [];
 			}
-			const endNearest = session.end ? 15 : 1;  // for sessions still running, set end time to now rounded to nearest whole minute
-			const [startTime, endTime] = this.roundSessionTimes(session.start, 15, rawEnd, endNearest);
+
+			
+			// const endNearest = session.end ? 15 : 1;  // for sessions still running, set end time to now rounded to nearest whole minute
+			const [startTime, endTime] = this.roundSessionTimes(
+				session.start,
+				rawEnd,
+				session.end !== null,
+				roundingType,
+				roundingMinutes
+			);
 
 			if (
 				startTime >= rangeEnd ||
@@ -534,36 +568,53 @@ export class TimeTracker extends Events {
 
 	}
 
-	async getCurrentTimeSummaries(): Promise<TimeSummaryStore> {
-		// get day-by-day breakdown for current month
+	async getCurrentTimeSummaries (): Promise<TimeSummaryStore> {
+		/** 
+		 * @remarks
+		 * Gets day-by-day breakdown for current week and month in the form of a single TimeSummaryStore
+		 * Week and month are calculated separately because of cases where month changes midweek
+		 * Day doesn't need its own summary object because it's already in the weekly AND monthly one
+		*/
+
 		const currentDate = new Date();
-		const start = window.moment()
+		const today = new Set<DateKey>([getDateKey(currentDate)]);
+
+		const weekStart = window.moment()
+			.startOf("week")
+			.toDate();
+		const weekEnd = window.moment()
+			.endOf("week")
+			.toDate();
+		const weekSummary = await this.getTimeSummary(weekStart, weekEnd);
+		const thisWeekDates = this._getCurrentWeekDates(currentDate);
+
+		const monthStart = window.moment()
 			.startOf("month")
 			.toDate();
-		const end = window.moment()
+		const monthEnd = window.moment()
 			.endOf("month")
 			.toDate();
-		const summary = await this.getTimeSummary(start, end);
+		const monthSummary = await this.getTimeSummary(monthStart, monthEnd);
+		const thisMonthDates = monthSummary.days
 
-		const today = new Set<DateKey>([getDateKey(currentDate)]);
-		const thisWeekDates = this._getCurrentWeekDates(currentDate);
-		const thisMonthDates = summary.days
+		
+		
 
 		return {
 			day: {
-				project: this._getSummaryTotalsForDates(summary.projects, today),
-				client: this._getSummaryTotalsForDates(summary.clients, today),
-				total: this._getSummaryTotalsAcrossProjects(summary.totals, today)
+				project: this._getSummaryTotalsForDates(monthSummary.projects, today),
+				client: this._getSummaryTotalsForDates(monthSummary.clients, today),
+				total: this._getSummaryTotalsAcrossProjects(monthSummary.totals, today)
 			},
 			week: {
-				project: this._getSummaryTotalsForDates(summary.projects, thisWeekDates),
-				client: this._getSummaryTotalsForDates(summary.clients, thisWeekDates),
-				total: this._getSummaryTotalsAcrossProjects(summary.totals, thisWeekDates)
+				project: this._getSummaryTotalsForDates(weekSummary.projects, thisWeekDates),
+				client: this._getSummaryTotalsForDates(weekSummary.clients, thisWeekDates),
+				total: this._getSummaryTotalsAcrossProjects(weekSummary.totals, thisWeekDates)
 			},
 			month: {
-				project: this._getSummaryTotalsForDates(summary.projects, thisMonthDates),
-				client: this._getSummaryTotalsForDates(summary.clients, thisMonthDates),
-				total: this._getSummaryTotalsAcrossProjects(summary.totals, thisMonthDates)
+				project: this._getSummaryTotalsForDates(monthSummary.projects, thisMonthDates),
+				client: this._getSummaryTotalsForDates(monthSummary.clients, thisMonthDates),
+				total: this._getSummaryTotalsAcrossProjects(monthSummary.totals, thisMonthDates)
 			}
 		}
 	}
@@ -698,16 +749,45 @@ export class TimeTracker extends Events {
 
 	private roundSessionTimes(
 		startTime: Date,
-		startNearest: number = 15,
 		endTime: Date,
-		endNearest: number = 15
+		isComplete: boolean = true,
+		roundingType: keyof typeof ROUNDING_TYPES,
+		roundingMinutes: number = 15
 	): [Date, Date] {
-		const startInterval = startNearest * 60 * 1000; // 15 minutes in milliseconds
-		const start = new Date(Math.floor(startTime.getTime() / startInterval) * startInterval);
-		const endInterval = endNearest * 60 * 1000; // 15 minutes in milliseconds
-		const end = new Date(Math.ceil(endTime.getTime() / endInterval) * endInterval);
 
-	return [start, end]
+		if (roundingType === 'none') {
+			return [startTime, endTime]
+		}
+		
+		const roundingMs = roundingMinutes * 60 * 1000; // minutes in milliseconds
+		const roundingMsEnd = isComplete ? roundingMs : 60 * 1000; // end times for incomplete sessions should just get rounded to the nearest minute
+
+		const startMs = startTime.getTime() / roundingMs;
+		const endMs = endTime.getTime() / roundingMsEnd;
+
+		let start: number;
+		let end: number;
+
+		switch (roundingType) {
+			case 'up':
+				start = Math.ceil(startMs) * roundingMs;
+				end = Math.ceil(endMs) * roundingMsEnd;
+				break;
+			case 'down':
+				start = Math.floor(startMs) * roundingMs;
+				end = Math.floor(endMs) * roundingMsEnd;
+				break;
+			case 'near':
+				start = Math.round(startMs) * roundingMs;
+				end = Math.round(endMs) * roundingMsEnd;
+				break
+			case 'out':
+				start = Math.floor(startMs) * roundingMs;
+				end = Math.ceil(endMs) * roundingMsEnd;
+				break
+		}
+
+	return [new Date(start), new Date(end)]
 		
 	}
 
