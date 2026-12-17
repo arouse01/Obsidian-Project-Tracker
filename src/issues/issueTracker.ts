@@ -33,7 +33,9 @@ import { IssueModal } from '@/issues/issueModal'
 import { MyProjectManager } from '@/projects/projectManager'
 import { IssueSelectModal } from './issueSelectModal';
 
-
+/**
+ * Manager class for issues - larger tasks or problems that get their own dedicated note 
+ */
 
 export class IssueTracker extends Events {
 	constructor(

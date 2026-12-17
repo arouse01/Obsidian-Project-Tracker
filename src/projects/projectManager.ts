@@ -30,6 +30,9 @@ import {
 } from '@/utils/tableFunctions';
 import ProjectTrackerPlugin from '../main';
 
+/**
+ * Manager class for projects
+ */
 
 export class MyProjectManager {
 	constructor(

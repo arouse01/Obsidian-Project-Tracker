@@ -22,6 +22,10 @@ import {
 import { MyProjectManager } from '@/projects/projectManager'
 import { GenericModal } from '../utils/genericModal';
 
+/**
+ * Manager class for non-issue notes (notes associated with projects)
+ */
+
 
 export class NoteManager {
 	constructor(

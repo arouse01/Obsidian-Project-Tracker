@@ -35,6 +35,9 @@ import {
 	TODO_DASHBOARD_VIEW_TYPE
 } from '@/utils/constants'
 
+/**
+ * Todo table display class
+ */
 
 export class TodoDashboardView extends Component {
 	

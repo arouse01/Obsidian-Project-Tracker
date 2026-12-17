@@ -4,7 +4,22 @@ import {
 	Notice,
 	Setting
 } from 'obsidian';
-import { SessionContext } from '@/utils/types';
+import { SessionAction, SessionContext } from '@/utils/types';
+
+export type TimeModalField =
+	| "startDisplay"
+	| "startTS"
+	| "stopTS"
+	| "duration"
+	| "note"
+
+const TIME_MODAL_FIELDS: Record<SessionAction, TimeModalField[]> = {
+	start: ["startTS", "note"],
+	stop: ["startDisplay", "stopTS", "duration", "note"],
+	stopAll: ["startDisplay", "stopTS", "note"],
+	add: ["startTS", "stopTS", "duration", "note"],
+	edit: ["startTS", "stopTS", "duration", "note"]
+}
 
 
 interface durationFields {
@@ -18,8 +33,10 @@ export class TimeModal extends Modal {
 	private timestampStopInput!: HTMLInputElement;
 	private durationInputHour!: HTMLInputElement;
 	private durationInputMinute!: HTMLInputElement;
+	private noteInput!: HTMLInputElement;
 
-	private startTime: Date | undefined;
+	// store startTime as separate from field because in some modes start time doesn't get its own field but we still need the value to calculate duration
+	private startTime: Date | undefined;  
 
 	constructor(
 		app: App,
@@ -37,13 +54,32 @@ export class TimeModal extends Modal {
 
 		const form = contentEl.createDiv({ cls: "issue-form font-size-12" });
 
-		if (this.options.mode === "stop" ||
-			this.options.mode === "stopAll") {
-			const infoText = form.createDiv();
-			this.buildStartTimeDisplay(infoText)
+		const fields = TIME_MODAL_FIELDS[this.options.mode]
+
+		if (fields.includes("startDisplay")) {
+			this.buildStartTimeDisplay(form)
+		}
+		
+
+		if (fields.includes("startTS")) {
+			this.timestampStartInput = this.createTimestampField(form, "start", this.options.mode !== "add")
 		}
 
-		this.buildTimestampField(form);
+		if (fields.includes("stopTS")) {
+			this.timestampStopInput = this.createTimestampField(form, "stop", this.options.mode !== "add")
+		}
+
+		if (fields.includes("duration")) {
+			const { hour, minute } = this.createDurationField(form)!
+			this.durationInputHour = hour;
+			this.durationInputMinute = minute;
+			this.updateDurationFromStopTimestamp()
+		}
+
+		// this.buildTimestampField(form);
+		if (fields.includes("note")) {
+			this.noteInput = this.buildNoteField(form);
+		}
 
 		this.buildButtons(form);
 
@@ -55,8 +91,9 @@ export class TimeModal extends Modal {
 		this.contentEl.empty();
 	}
 
-	buildStartTimeDisplay(infoText: HTMLDivElement): void {
+	buildStartTimeDisplay (parent: HTMLElement): void {
 		if (this.options.mode === "stop") {
+			const infoText = parent.createDiv();
 			infoText.addClass("time-modal-secondary");
 			infoText.setText(`Session started at:`)
 			infoText.createEl("br");
@@ -65,6 +102,7 @@ export class TimeModal extends Modal {
 
 			infoText.appendText(`${localStartTime} (${this.options.session.projectName})`)
 		} else if (this.options.mode === "stopAll") {
+			const infoText = parent.createDiv();
 			infoText.addClass("time-modal-secondary");
 			infoText.setText(`Sessions started at:`)
 
@@ -107,6 +145,7 @@ export class TimeModal extends Modal {
 				this.durationInputHour = hour;
 				this.durationInputMinute = minute;
 				this.updateDurationFromStopTimestamp()
+
 				break;
 			}
 			case "stopAll":
@@ -114,6 +153,15 @@ export class TimeModal extends Modal {
 				break;
 			case "add": {
 				this.timestampStartInput = this.createTimestampField(parent, "start");
+				this.timestampStopInput = this.createTimestampField(parent, "stop");
+				const { hour, minute } = this.createDurationField(parent)!
+				this.durationInputHour = hour;
+				this.durationInputMinute = minute;
+				this.updateDurationFromStopTimestamp()
+				break;
+			}
+			case "edit": {
+				this.timestampStartInput = this.createTimestampField(parent, "start",);
 				this.timestampStopInput = this.createTimestampField(parent, "stop");
 				const { hour, minute } = this.createDurationField(parent)!
 				this.durationInputHour = hour;
@@ -144,15 +192,21 @@ export class TimeModal extends Modal {
 		if (fillCurrent) {
 			field.value = this.getDateTimeLocalValue(new Date());
 		}
-
-		if (this.options.mode === "add" && mode === "start") {
-			// in Add mode, update this.startTime every time the start timestamp field is updated
+		if (this.options.mode === "edit") {
+			// for edit mode, set values and attach event listeners
+			if (mode === "start") {
+				field.value = this.getDateTimeLocalValue(this.options.session.start)
+			} else {
+				field.value = this.getDateTimeLocalValue(this.options.session.end)
+			}
+		}
+		if (mode === "start" && this.options.mode !== "start") {
+			// we don't need to trigger anything if we're in start mode because there's no duration to calculate
 			field.addEventListener("change", () => {
 				this.startTime = new Date(field.value)
 				this.updateDurationFromStopTimestamp()
 			})
-		}
-		if (mode === "stop") {
+		} else if (mode === "stop") {
 			// in Stop mode, update this.startTime every time the start timestamp field is updated
 			field.addEventListener("change", () => {
 				this.updateDurationFromStopTimestamp()
@@ -163,11 +217,13 @@ export class TimeModal extends Modal {
 	}
 
 	createDurationField(parent: HTMLElement): durationFields | null {
+		/*		
 		// duration field only created for "stop" and "add" modes
 		if (this.options.mode !== "stop" &&
 			this.options.mode !== "add") {
 			return null
 		}
+		*/
 
 		const fieldDiv = parent.createDiv();
 		fieldDiv.createEl("label", { text: "Duration" });
@@ -241,6 +297,17 @@ export class TimeModal extends Modal {
 		return { hour: hoursField, minute: minutesField }
 	}
 
+	buildNoteField(parent: HTMLElement): HTMLInputElement {
+		const fieldDiv = parent.createDiv();
+		let labelText: string
+		labelText = "Description (optional)"
+
+
+		fieldDiv.createEl("label", { text: labelText });
+		const field = fieldDiv.createEl("input", { type: "text" });
+		
+		return field;
+	}
 	/*private durationStringtoMs(value: string): number | null {
 		const [hoursString, minutesString] = value.split(":")
 		const rawHours = Number(hoursString)
@@ -290,6 +357,7 @@ export class TimeModal extends Modal {
 	}
 
 	private updateDurationFromStopTimestamp(): void {
+
 		const endTime = new Date(this.timestampStopInput.value)
 		if (
 			this.startTime &&
@@ -318,6 +386,7 @@ export class TimeModal extends Modal {
 					.setButtonText("OK")
 					.setCta()
 					.onClick(async () => {
+						const noteText = this.noteInput.getText()
 						switch (this.options.mode) {
 							case "start": {
 								const timestamp = new Date(this.timestampStartInput.value)
@@ -327,7 +396,11 @@ export class TimeModal extends Modal {
 									return;
 								}
 
-								await this.options.onSubmit(timestamp);
+								await this.options.onSubmit({
+									mode: this.options.mode,
+									timestamp: timestamp,
+									noteText: noteText
+								});
 								break;
 							}
 							case "stop": {
@@ -359,7 +432,11 @@ export class TimeModal extends Modal {
 										return;
 									}
 								}
-								await this.options.onSubmit(timestamp);
+								await this.options.onSubmit({
+									mode: this.options.mode,
+									timestamp: timestamp,
+									noteText: noteText
+								});
 								break;
 							}
 							case "stopAll": {
@@ -391,7 +468,11 @@ export class TimeModal extends Modal {
 										return;
 									}
 								}
-								await this.options.onSubmit(timestamp);
+								await this.options.onSubmit({
+									mode: this.options.mode,
+									timestamp: timestamp,
+									noteText: noteText
+								});
 
 								break;
 							}
@@ -410,10 +491,38 @@ export class TimeModal extends Modal {
 									return;
 								}
 
-								await this.options.onSubmit(startTime, stopTime);
+								await this.options.onSubmit({
+									mode: this.options.mode,
+									timestampStart: startTime,
+									timestampStop: stopTime,
+									noteText: noteText
+								});
 								break;
 							}
 
+							case "edit": {
+								const startTime = new Date(this.timestampStartInput.value)
+								const stopTime = this.timestampStopInput.value ? new Date(this.timestampStopInput.value) : null
+
+								// Validate there's a value in the field
+								if (Number.isNaN(startTime.getTime())) {
+									new Notice("Please enter a valid start date and time.");
+									return;
+								}
+								// if (Number.isNaN(stopTime.getTime())) {
+								// 	new Notice("Please enter a valid end date and time.");
+								// 	return;
+								// }
+
+								await this.options.onSubmit({
+									mode: this.options.mode,
+									id: this.options.session.id,
+									timestampStart: startTime,
+									timestampStop: stopTime,
+									noteText: noteText
+								});
+								break;
+							}
 						}
 						
 
@@ -431,14 +540,19 @@ export class TimeModal extends Modal {
 			});
 	}
 
-	private getDateTimeLocalValue(date: Date): string {
-		const year = date.getFullYear();
-		const month = String(date.getMonth() + 1).padStart(2, "0");
-		const day = String(date.getDate()).padStart(2, "0");
-		const hours = String(date.getHours()).padStart(2, "0");
-		const minutes = String(date.getMinutes()).padStart(2, "0");
+	private getDateTimeLocalValue(date: Date | null): string {
+		if (date) {
+			const year = date.getFullYear();
+			const month = String(date.getMonth() + 1).padStart(2, "0");
+			const day = String(date.getDate()).padStart(2, "0");
+			const hours = String(date.getHours()).padStart(2, "0");
+			const minutes = String(date.getMinutes()).padStart(2, "0");
 
-		return `${year}-${month}-${day}T${hours}:${minutes}`;
+			return `${year}-${month}-${day}T${hours}:${minutes}`;
+		}
+		else {
+			return ""
+		}
 	}
 
 	private async confirmLongSession(): Promise<boolean> {

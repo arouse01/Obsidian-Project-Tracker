@@ -11,6 +11,9 @@ import {
 } from '@/utils/utils';
 import { MyProjectManager } from '@/projects/projectManager'
 
+/**
+ * Contents of the project info area of the projectView
+ */
 
 export class ProjectInfoSingle extends Component {
 

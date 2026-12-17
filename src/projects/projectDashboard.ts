@@ -55,6 +55,9 @@ import {
 import { TrackerView } from '@/trackerView';
 import { TimeAllocModal } from '../time/timeAllocModal';
 
+/**
+ * Contents of the Projects tab within trackerView
+ */
 
 const PROJECT_STATUS_FILTERS = ["Active", "All", "Archived"] as const;
 type ProjectStatusFilter = typeof PROJECT_STATUS_FILTERS[number];
@@ -270,10 +273,7 @@ export class ProjectDashboardView extends Component {
 				new TimeModal(this.app, {
 					mode: 'stopAll',
 					sessions: sessionDisplayInfo,
-					onSubmit: async (timestamp: Date) => {
-
-						await this.timeTracker.stopSessions(timestamp);
-					}
+					onSubmit: async data => this.timeTracker.handleTimeModalOutput(data)
 				}).open();
 
 			})
@@ -787,7 +787,7 @@ export class ProjectDashboardView extends Component {
 			row.addClass("first")
 		}
 		// adjust formatting based on whether time for the week has been met
-		if (project.targetHours) {
+		if (this.timeTracker.currWeekAllocations[project.file.path]) {
 			const weekMinutes = this.timeSummaries.week.project.get(project.file.path) ?? 0;
 			const targetMinutes = (this.timeTracker.currWeekAllocations[project.file.path] ?? 0) * 60
 			const timePercent = weekMinutes / targetMinutes
@@ -1235,11 +1235,13 @@ tags:
 											projectName: project.name,
 											startTime: activeSession.start
 										},
-										onSubmit: async (timestamp: Date) => {
-											await this.timeTracker.stopSessions(
-												timestamp,
-												project
-											);
+										onSubmit: async data => {
+											await this.timeTracker.handleTimeModalOutput(data, project)
+											// await this.timeTracker.stopSessions(
+											// 	data.timestamp,
+											// 	project,
+											// 	data.noteText
+											// );
 											void this.updateProjectTableRows()
 										}
 									}).open();
@@ -1247,11 +1249,14 @@ tags:
 									new TimeModal(this.app, {
 										mode: 'start',
 										projectPath: project.file.path,
-										onSubmit: async (timestamp: Date) => {
-											await this.timeTracker.startProjectSession(
-												project,
-												timestamp
-											);
+										onSubmit: async (data) => {
+											await this.timeTracker.handleTimeModalOutput(data, project)
+											// await this.timeTracker.startProjectSession(
+											// 	project,
+											// 	data.timestamp,
+											// 	undefined,
+											// 	data.noteText
+											// );
 											void this.updateProjectTableRows()
 										}
 									}).open();
@@ -1265,12 +1270,14 @@ tags:
 								new TimeModal(this.app, {
 									mode: 'add',
 									projectPath: project.file.path,
-									onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-										await this.timeTracker.addCompleteSession(
-											project,
-											startTimestamp,
-											stopTimestamp
-										);
+									onSubmit: async (data) => {
+										await this.timeTracker.handleTimeModalOutput(data, project)
+										// await this.timeTracker.addCompleteSession(
+										// 	project,
+										// 	startTimestamp,
+										// 	stopTimestamp,
+										// 	noteText
+										// );
 										void this.updateProjectTableRows()
 									}
 								}).open();
@@ -1314,11 +1321,13 @@ tags:
 												projectName: project.name,
 												startTime: activeSession.start
 											},
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.stopSessions(
-													timestamp,
-													project
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project)
+												// await this.timeTracker.stopSessions(
+												// 	timestamp,
+												// 	project,
+												// 	noteText
+												// );
 												void this.updateProjectTableRows()
 											}
 										}).open();
@@ -1326,11 +1335,14 @@ tags:
 										new TimeModal(this.app, {
 											mode: 'start',
 											projectPath: project.file.path,
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.startProjectSession(
-													project,
-													timestamp
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project)
+												// await this.timeTracker.startProjectSession(
+												// 	project,
+												// 	timestamp,
+												// 	undefined,
+												// 	noteText
+												// );
 												void this.updateProjectTableRows()
 											}
 										}).open();
@@ -1344,12 +1356,8 @@ tags:
 									new TimeModal(this.app, {
 										mode: 'add',
 										projectPath: project.file.path,
-										onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-											await this.timeTracker.addCompleteSession(
-												project,
-												startTimestamp,
-												stopTimestamp
-											);
+										onSubmit: async (data) => {
+											await this.timeTracker.handleTimeModalOutput(data, project);
 											void this.updateProjectTableRows()
 										}
 									}).open();

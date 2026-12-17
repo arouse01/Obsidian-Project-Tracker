@@ -7,7 +7,8 @@ import {
 	TodoItem,
 	IssueItem,
 	RawTimeSession,
-	NoteItem
+	NoteItem,
+    SessionData
 } from '@/utils/types'
 
 // PROJECTS
@@ -563,3 +564,91 @@ export const TIME_ALLOC_COLS = {
 
 export type TimeAllocColumnField = keyof typeof TIME_ALLOC_COLS;
 export type TimeAllocSort = ColSort<TimeAllocColumnField>
+
+
+// time session view
+export const SESSION_COLS = {
+	"collapse": {
+		label: "",
+		sortable: false,
+		groupable: false,
+		width: "25px",
+		tableGroup: "",
+		centered: true
+	},
+	"sessionStatus": {
+		label: "Status",
+		sortable: true,
+		groupable: false,
+		width: "45px",
+		centered: true,
+		// tableGroup: "status"
+	},
+	"project": {
+		label: "Project",
+		sortable: true,
+		centered: false,
+		groupable: true,
+		minWidth: "70px",
+		// tableGroup: "project"
+	},
+	"startTS": {
+		label: "Started",
+		sortable: true,
+		centered: true,
+		groupable: false,
+		width: "150px",
+		// tableGroup: "Project"
+	},
+	"endTS": {
+		label: "Ended",
+		sortable: false,
+		centered: true,
+		groupable: false,
+		width: "150px",
+		// tableGroup: "Project"
+	},
+	"duration": {
+		label: "Time",
+		sortable: false,
+		centered: true,
+		groupable: false,
+		width: "90px",
+		// tableGroup: "Project"
+	},
+	"note": {
+		label: "Description",
+		sortable: false,
+		groupable: false,
+		minWidth: "180px",
+		centered: true,
+		// tableGroup: "hours"
+	},
+	"sessionOptions": {
+		label: "",
+		sortable: false,
+		groupable: false,
+		width: "50px",
+		centered: true,
+		tableGroup: "session"
+	}
+
+} satisfies Record<string, TableColumn>;
+
+export type SessionColumnField = keyof typeof SESSION_COLS;
+export type SessionSort = ColSort<SessionColumnField>
+
+export type SessionGroupField =
+	| "none"
+	| {
+		[K in keyof typeof SESSION_COLS]:
+		typeof SESSION_COLS[K]["groupable"] extends true
+		? K
+		: never
+	}[keyof typeof SESSION_COLS];
+
+export interface SessionGroup {
+	key: string;
+	label: string;
+	sessions: SessionData[];
+}

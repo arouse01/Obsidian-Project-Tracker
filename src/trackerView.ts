@@ -47,6 +47,10 @@ import { IssueDashboardView } from '@/issues/issueDashboard';
 const DASHBOARD_TABS = ["Projects", "Todos", "Issues", "Single Project"] as const;
 type DashboardTab = typeof DASHBOARD_TABS[number];
 
+/**
+ * Primary project tracker interface
+ */
+
 export class TrackerView extends ItemView {
 
 	private activeTab: DashboardTab

@@ -38,6 +38,10 @@ import {
 	NoteManager
 } from '@/notes/noteManager'
 
+/**
+ * Table display class for notes
+ */
+
 export class NoteDashboard extends Component {
 
 	private container: HTMLDivElement;

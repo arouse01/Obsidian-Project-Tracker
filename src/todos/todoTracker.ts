@@ -23,6 +23,9 @@ import {
 } from '@/utils/utils'
 import ProjectTrackerPlugin from '../main';
 
+/**
+ * Manager class for todos
+ */
 
 export class TodoManager extends Events {
 

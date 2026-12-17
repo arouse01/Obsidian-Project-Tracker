@@ -19,7 +19,10 @@ import {
 	NotificationRecord,
 	NotificationType,
 	CreateAllocRequest,
-    MonthlyTimePlans
+	MonthlyTimePlans,
+    ModalContext,
+    TimeModalOutput,
+    // CreateModalRequest
 } from '@/utils/types';
 import {
 	getDateKey,
@@ -29,8 +32,13 @@ import {
 import { ROUNDING_TYPES } from '@/utils/constants';
 import { IssueTrackerSettings } from '@/settings/settings';
 import ProjectTrackerPlugin from '@/main';
+import { TimeModal } from './timeModal';
+import { GenericModal } from '../utils/genericModal';
 // import { SummaryGroup } from '@/utils/tableFunctions';
 
+/**
+ * Manager class for time tracking
+ */
 
 export class TimeTracker extends Events {
 	weeklyTimePlans!: WeeklyTimePlans;
@@ -223,7 +231,8 @@ export class TimeTracker extends Events {
 			id: data.id,
 			projectPath: data.projectPath,
 			start: startString,
-			end: endString
+			end: endString,
+			note: data.note
 		}
 	}
 
@@ -325,7 +334,8 @@ export class TimeTracker extends Events {
 	private _stopSessions(
 		sessions: SessionData[],
 		stopTime: Date,
-		projectPath: string | undefined = undefined
+		projectPath: string | undefined = undefined,
+		note?: string
 	): SessionData[] {
 		// if projectPath is null, then stop all running projects, otherwise just stop the ones for the specified project
 
@@ -339,13 +349,65 @@ export class TimeTracker extends Events {
 				return {
 					...session,
 					end: stopTime,
-					active: false
+					active: false,
+					note: note
 				};
 			}
 
 			return session;
 
 		});
+	}
+
+	async handleTimeModalOutput (
+		data: TimeModalOutput,
+		project?: ProjectInfo
+	) {
+		const mode = data.mode;
+
+		switch (mode) {
+			case 'start':
+				await this.startProjectSession(
+					project!,
+					data.timestamp,
+					undefined,
+					data.noteText
+				);
+				break;
+
+			case 'stop':
+				await this.stopSessions(
+					data.timestamp,
+					project,
+					data.noteText
+				)
+				break
+
+			case 'stopAll':
+				await this.stopSessions(
+					data.timestamp,
+					undefined,
+					data.noteText);
+				break
+
+			case 'add':
+				await this.addCompleteSession(
+					project!,
+					data.timestampStart,
+					data.timestampStop,
+					data.noteText
+				);
+				break
+
+			case 'edit':
+				await this.saveEditedSession(
+					data.id,
+					data.timestampStart,
+					data.timestampStop,
+					data.noteText
+				);
+				break
+		}
 	}
 
 	private _getCurrentWeekDates(
@@ -364,6 +426,39 @@ export class TimeTracker extends Events {
 			week.add(getDateKey(date));
 		}
 		return week
+	}
+
+	async getProjectSessions (projectPath?: string): Promise<SessionData[]> {
+		const sessions = await this._loadSessions();
+		return sessions.filter(session => session.projectPath === projectPath) 
+	}
+
+	sessionFilterDateRange (
+		sessions: SessionData[],
+		rangeStart: Date | undefined,
+		rangeEnd: Date | undefined
+	): SessionData[] {
+
+		if (!rangeStart && !rangeEnd) {
+			// no filter applied, just return the original found set
+			return sessions;
+		}
+
+		const now = new Date();
+		const effectiveStart = rangeStart ?? new Date(0);
+		const effectiveEnd = rangeEnd ?? now;
+		
+		return sessions.filter(session => {
+
+			const sessionEnd = session.end ?? now;
+
+			return (
+				session.start < effectiveEnd &&
+				sessionEnd > effectiveStart
+			)
+		}
+		
+		)
 	}
 
 	async getActiveSessions(): Promise<SessionData[]> {
@@ -385,7 +480,8 @@ export class TimeTracker extends Events {
 	async startProjectSession(
 		project: ProjectInfo,
 		timestamp: Date = new Date(),
-		additive: boolean = true
+		additive: boolean = true,
+		note?: string
 	): Promise<void> {
 		/*
 		- Get current timestamp
@@ -406,7 +502,8 @@ export class TimeTracker extends Events {
 			projectPath: project.file.path,
 			start: timestamp,
 			end: null,
-			active: true
+			active: true,
+			note: note
 		});
 
 		await this._saveSessions(sessions);
@@ -415,13 +512,17 @@ export class TimeTracker extends Events {
 
 	async stopSessions(
 		timestamp: Date = new Date(),
-		project?: ProjectInfo
+		project?: ProjectInfo,
+		note?: string
 	): Promise<void> {
 		/*
 		- Get current timestamp
 		- Check if there's an open project
 			- if so, close it first with timestamp
 		- Add entry to json file with project and timestamp
+
+		Note that it doesn't look for a specific session to close by start time or id or anything - each project can only have one open session at a time, 
+		so an open session is automatically considered the correct session to close
 		*/
 
 		let sessions = await this._loadSessions();
@@ -438,7 +539,7 @@ export class TimeTracker extends Events {
 			return; // that project has no active sessions, so no need to do anything
 		}
 
-		sessions = this._stopSessions(sessions, timestamp, project?.file.path);
+		sessions = this._stopSessions(sessions, timestamp, project?.file.path, note);
 
 
 		await this._saveSessions(sessions);
@@ -448,7 +549,8 @@ export class TimeTracker extends Events {
 	async addCompleteSession(
 		project: ProjectInfo,
 		startTimestamp: Date,
-		stopTimestamp: Date
+		stopTimestamp: Date,
+		note?: string
 	): Promise<void> {
 		/*
 		- Get current timestamp
@@ -464,11 +566,81 @@ export class TimeTracker extends Events {
 			projectPath: project.file.path,
 			start: startTimestamp,
 			end: stopTimestamp,
-			active: false
+			active: false,
+			note: note
 		});
 
 		await this._saveSessions(sessions);
 
+	}
+
+	async editSession (
+		session: SessionData
+	): Promise<void> {
+		
+		new TimeModal(this.app, {
+			mode: "edit",
+			session: session,
+			onSubmit: async (data) => {
+				await this.handleTimeModalOutput(data);
+				// await this.saveEditedSession(data.id, startTS, endTS, note);
+			}
+		}).open();
+	}
+
+	async saveEditedSession (
+		id: string,
+		startTS: Date,
+		stopTS: Date | null,
+		note: string | undefined
+	): Promise<void> {
+		/*
+		Actually save changes to a session
+		*/
+		let sessions = await this._loadSessions();
+
+		const index = sessions.findIndex(session => session.id === id)
+
+		if (index === -1) {
+			throw new Error(`Session with ID ${id} not found`)
+		}
+
+		const targetSession = sessions[index]!
+		targetSession.note = note;
+		targetSession.start = startTS;
+		targetSession.end = stopTS;
+	
+		
+		await this._saveSessions(sessions);
+
+	}
+
+	async deleteTimeSession (id: string) {
+		const context: ModalContext = {
+			items: [
+				{
+					type: "label",
+					text: "Do you wish to delete this session?"
+				}
+			]
+		}
+		new GenericModal(this.app, {
+			context: context,
+			onSubmit: async () => {
+				// onSubmit only triggered if user clicked the OK button
+				await this._deleteSession(id)
+
+			}
+		}).open();
+		
+	}
+
+	private async _deleteSession (
+		id: string
+	): Promise<void> {
+		const sessions = await this._loadSessions();
+		const updatedSessions = sessions.filter(session => session.id !== id);
+		await this._saveSessions(updatedSessions);
 	}
 
 

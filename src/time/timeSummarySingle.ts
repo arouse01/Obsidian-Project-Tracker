@@ -34,6 +34,9 @@ import {
 import { GenericModal } from '@/utils/genericModal';
 import ProjectTrackerPlugin from '../main';
 
+/**
+ * Time breakdowns for a single project - the Timekeeping section of projectView
+ */
 
 interface ProgressSection {
 	barEl: TimeProgressBar,
@@ -505,11 +508,8 @@ export class TimeSummarySingle extends Component {
 								projectName: this.selectedProject.name,
 								startTime: this.sessionActive.start
 							},
-							onSubmit: async (timestamp: Date) => {
-								await this.timeTracker.stopSessions(
-									timestamp,
-									this.selectedProject
-								);
+							onSubmit: async (data) => {
+								await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
 								await this.updateSummaryData()
 							}
 						}).open();
@@ -517,11 +517,8 @@ export class TimeSummarySingle extends Component {
 						new TimeModal(this.app, {
 							mode: 'start',
 							projectPath: this.selectedProject.file.path,
-							onSubmit: async (timestamp: Date) => {
-								await this.timeTracker.startProjectSession(
-									this.selectedProject,
-									timestamp
-								);
+							onSubmit: async (data) => {
+								await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
 								await this.updateSummaryData()
 							}
 						}).open();
@@ -537,12 +534,8 @@ export class TimeSummarySingle extends Component {
 					new TimeModal(this.app, {
 						mode: 'add',
 						projectPath: this.selectedProject.file.path,
-						onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-							await this.timeTracker.addCompleteSession(
-								this.selectedProject,
-								startTimestamp,
-								stopTimestamp
-							);
+						onSubmit: async (data) => {
+							await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
 							await this.updateSummaryData()
 						}
 					}).open();

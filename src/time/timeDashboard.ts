@@ -39,6 +39,9 @@ import { TimeSummaryTable } from '@/time/timeSummaryTable'
 import { TimeAllocModal } from './timeAllocModal';
 import ProjectTrackerPlugin from '../main';
 
+/**
+ * Time summary sidebar class, independent of the trackerView
+ */
 
 export class TimeDashboardView extends ItemView {
 	private timeSummaries: TimeSummaryStore = {
@@ -198,9 +201,9 @@ export class TimeDashboardView extends ItemView {
 				new TimeModal(this.app, {
 					mode: 'stopAll',
 					sessions: sessionDisplayInfo,
-					onSubmit: async (timestamp: Date) => {
-
-						await this.timeTracker.stopSessions(timestamp);
+					onSubmit: async (data) => {
+						await this.timeTracker.handleTimeModalOutput(data);
+						// await this.timeTracker.stopSessions(timestamp, undefined, noteText);
 					}
 				}).open();
 
@@ -402,7 +405,7 @@ export class TimeDashboardView extends ItemView {
 
 		const row = target.createEl('tr');
 		// adjust formatting based on whether time for the week has been met
-		if (project.targetHours) {
+		if (this.timeTracker.currWeekAllocations[project.file.path]) {
 			const weekMinutes = this.timeSummaries.week.project.get(project.file.path) ?? 0;
 			const targetMinutes = (this.timeTracker.currWeekAllocations[project.file.path] ?? 0) * 60
 			const timePercent = weekMinutes / targetMinutes
@@ -585,11 +588,13 @@ export class TimeDashboardView extends ItemView {
 												projectName: project.name,
 												startTime: activeSession.start
 											},
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.stopSessions(
-													timestamp,
-													project
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project);
+												// await this.timeTracker.stopSessions(
+												// 	timestamp,
+												// 	project,
+												// 	noteText
+												// );
 												void this.updateTimeRows()
 											}
 										}).open();
@@ -597,11 +602,14 @@ export class TimeDashboardView extends ItemView {
 										new TimeModal(this.app, {
 											mode: 'start',
 											projectPath: project.file.path,
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.startProjectSession(
-													project,
-													timestamp
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project);
+												// await this.timeTracker.startProjectSession(
+												// 	project,
+												// 	timestamp,
+												// 	undefined,
+												// 	noteText
+												// );
 												void this.updateTimeRows()
 											}
 										}).open();
@@ -615,12 +623,14 @@ export class TimeDashboardView extends ItemView {
 									new TimeModal(this.app, {
 										mode: 'add',
 										projectPath: project.file.path,
-										onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-											await this.timeTracker.addCompleteSession(
-												project,
-												startTimestamp,
-												stopTimestamp
-											);
+										onSubmit: async (data) => {
+											await this.timeTracker.handleTimeModalOutput(data, project);
+											// await this.timeTracker.addCompleteSession(
+											// 	project,
+											// 	startTimestamp,
+											// 	stopTimestamp,
+											// 	noteText
+											// );
 											void this.updateTimeRows()
 										}
 									}).open();
@@ -662,11 +672,12 @@ export class TimeDashboardView extends ItemView {
 												projectName: project.name,
 												startTime: activeSession.start
 											},
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.stopSessions(
-													timestamp,
-													project
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project);
+												// await this.timeTracker.stopSessions(
+												// 	timestamp,
+												// 	project
+												// );
 												void this.updateTimeRows()
 											}
 										}).open();
@@ -674,11 +685,12 @@ export class TimeDashboardView extends ItemView {
 										new TimeModal(this.app, {
 											mode: 'start',
 											projectPath: project.file.path,
-											onSubmit: async (timestamp: Date) => {
-												await this.timeTracker.startProjectSession(
-													project,
-													timestamp
-												);
+											onSubmit: async (data) => {
+												await this.timeTracker.handleTimeModalOutput(data, project);
+												// await this.timeTracker.startProjectSession(
+												// 	project,
+												// 	timestamp
+												// );
 												void this.updateTimeRows()
 											}
 										}).open();
@@ -692,12 +704,13 @@ export class TimeDashboardView extends ItemView {
 									new TimeModal(this.app, {
 										mode: 'add',
 										projectPath: project.file.path,
-										onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-											await this.timeTracker.addCompleteSession(
-												project,
-												startTimestamp,
-												stopTimestamp
-											);
+										onSubmit: async (data) => {
+											await this.timeTracker.handleTimeModalOutput(data, project);
+											// await this.timeTracker.addCompleteSession(
+											// 	project,
+											// 	startTimestamp,
+											// 	stopTimestamp
+											// );
 											void this.updateTimeRows()
 										}
 									}).open();
@@ -795,11 +808,8 @@ export class TimeDashboardView extends ItemView {
 									projectName: project.name,
 									startTime: activeSession.start
 								},
-								onSubmit: async (timestamp: Date) => {
-									await this.timeTracker.stopSessions(
-										timestamp,
-										project
-									);
+								onSubmit: async (data) => {
+									await this.timeTracker.handleTimeModalOutput(data, project);
 									void this.updateTimeRows()
 								}
 							}).open();
@@ -807,11 +817,8 @@ export class TimeDashboardView extends ItemView {
 							new TimeModal(this.app, {
 								mode: 'start',
 								projectPath: project.file.path,
-								onSubmit: async (timestamp: Date) => {
-									await this.timeTracker.startProjectSession(
-										project,
-										timestamp
-									);
+								onSubmit: async (data) => {
+									await this.timeTracker.handleTimeModalOutput(data, project);
 									void this.updateTimeRows()
 								}
 							}).open();
@@ -831,12 +838,8 @@ export class TimeDashboardView extends ItemView {
 							new TimeModal(this.app, {
 								mode: 'add',
 								projectPath: project.file.path,
-								onSubmit: async (startTimestamp: Date, stopTimestamp: Date) => {
-									await this.timeTracker.addCompleteSession(
-										project,
-										startTimestamp,
-										stopTimestamp
-									);
+								onSubmit: async (data) => {
+									await this.timeTracker.handleTimeModalOutput(data, project);
 									void this.updateTimeRows()
 								}
 							}).open();

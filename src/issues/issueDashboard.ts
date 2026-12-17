@@ -39,7 +39,9 @@ import {
 	ISSUE_DASHBOARD_VIEW_TYPE
 } from '@/utils/constants'
 
-
+/**
+ * Issue table display class
+ */
 
 export class IssueDashboardView extends Component {
 	

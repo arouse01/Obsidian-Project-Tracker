@@ -151,28 +151,56 @@ export type SortDirection = "asc" | "desc";
 // Time session
 export type DateKey = string;
 // for modal window
+export type TimeModalOutput = | {
+	mode: "start";
+	timestamp: Date,
+	noteText?: string
+} | {
+	mode: "stop";
+	timestamp: Date,
+	noteText?: string
+} | {
+	mode: "stopAll";
+	timestamp: Date,
+	noteText?: string
+} | {
+	mode: "add";
+	timestampStart: Date,
+	timestampStop: Date,
+	noteText?: string
+} | {
+	mode: "edit";
+	id: string,
+	timestampStart: Date,
+	timestampStop: Date | null,
+	noteText?: string
+}
+
 export type SessionContext = {
 	mode: "start";
 	projectPath: string;
-	onSubmit: (timestamp: Date) => Promise<void>;
+	onSubmit: (data: TimeModalOutput) => Promise<void>;
 } | {
 	mode: "stop";
 	session: ActiveSessionDisplay;
-	onSubmit: (timestamp: Date) => Promise<void>;
+	onSubmit: (data: TimeModalOutput) => Promise<void>;
 } | {
 	mode: "stopAll";
 	sessions: ActiveSessionDisplay[];
-	onSubmit: (timestamp: Date) => Promise<void>;
+	onSubmit: (data: TimeModalOutput) => Promise<void>;
 } | {
 	mode: "add";
 	projectPath: string;
-	onSubmit: (
-		timestampStart: Date,
-		timestampStop: Date
-	) => Promise<void>;
+	onSubmit: (data: TimeModalOutput) => Promise<void>;
+} | {
+	mode: "edit";
+	session: SessionData;
+	onSubmit: (data: TimeModalOutput) => Promise<void>;
 }
 
 export type SessionAction = SessionContext["mode"];
+
+
 
 // For reading from the json file
 export interface RawTimeSession {
@@ -180,6 +208,7 @@ export interface RawTimeSession {
 	projectPath: string;
 	start: string;
 	end: string | null;  // null while session is active
+	note?: string;
 }
 
 // more usable format for data read from json file
@@ -188,7 +217,8 @@ export interface SessionData {
 	projectPath: string;
 	start: Date;
 	end: Date | null;  // null while session is active
-	active: boolean
+	active: boolean;
+	note?: string
 }
 
 export interface ActiveSessionDisplay {
@@ -235,6 +265,9 @@ export interface TimeTarget {
 	hours: number,
 	period: TimePeriod
 }
+
+export const SESSION_TIME_FILTERS = ["All", "Date range"] as const;
+export type SessionStatusFilter = typeof SESSION_TIME_FILTERS[number];
 
 // for weekly planning
 export type WeeklyAllocation = Record<string, number>;
@@ -382,7 +415,7 @@ export interface NoteItem {
 
 export interface ModalItem {
 	text: string,
-	type: "string" | "number",
+	type: "string" | "number" | "label",
 }
 
 export interface ModalContext {

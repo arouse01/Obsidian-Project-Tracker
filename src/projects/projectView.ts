@@ -16,15 +16,21 @@ import { ProjectInfoSingle } from '@/projects/projectInfoDashboard';
 import { NoteDashboard } from '@/notes/noteDashboard';
 import { NoteManager } from '@/notes/noteManager';
 import ProjectTrackerPlugin from '../main';
+import { SessionDashboardView } from '../time/sessionDashboard';
 
-const DASHBOARD_TABS = ["Todos", "Issues", "Meeting notes", "Other project notes"] as const;
+const DASHBOARD_TABS = ["Time Entries", "Todos", "Issues", "Meeting notes", "Other project notes"] as const;
 type DashboardTab = typeof DASHBOARD_TABS[number];
+
+/**
+ * Contents of the Single Project tab within trackerView
+ */
 
 export class ProjectSingleView extends Component {
 	private refreshInterval: number | null = null;
 
 	private projectTitle!: HTMLDivElement;
 	private timeEl!: HTMLDivElement;
+	private sessionEl!: HTMLDivElement;
 	private todoEl!: HTMLDivElement;
 	private detailsEl!: HTMLDivElement;
 	private issueEl!: HTMLDivElement;
@@ -34,6 +40,7 @@ export class ProjectSingleView extends Component {
 
 	selectedProject: string | undefined;
 	private timeTable: TimeSummarySingle | undefined;
+	private sessionTable: SessionDashboardView | undefined;
 	private todoTable: TodoDashboardView | undefined;
 	private detailsSection: ProjectInfoSingle | undefined;
 	private issueTable: IssueDashboardView | undefined;
@@ -77,6 +84,7 @@ export class ProjectSingleView extends Component {
 			this.timeTracker.on("time-tracker-updated", () => {
 				// void this.setActiveIndicator()
 				void this.timeTable?.refreshDashboard()
+				void this.sessionTable?.refresh()
 			})
 		);
 		this.registerEvent(
@@ -261,7 +269,8 @@ export class ProjectSingleView extends Component {
 		
 	}
 
-	async buildContentArea(parent: HTMLDivElement): Promise<void> {
+	async buildContentArea (parent: HTMLDivElement): Promise<void> {
+		this.sessionEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-session-dashboard" } })
 		this.todoEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-todo-dashboard" } })
 		this.issueEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-issue-dashboard" } })
 		this.meetingEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-meetings-dashboard" } })
@@ -397,7 +406,8 @@ export class ProjectSingleView extends Component {
 			});
 	}
 
-	showTab(tab: DashboardTab): void {
+	showTab (tab: DashboardTab): void {
+		this.sessionEl.hidden = tab !== "Time Entries";
 		this.issueEl.hidden = tab !== "Issues";
 		this.todoEl.hidden = tab !== "Todos";
 		this.meetingEl.hidden = tab !== "Meeting notes";
@@ -425,6 +435,7 @@ export class ProjectSingleView extends Component {
 				// this.detailsSection?.refresh(path),
 				this.timeTable?.refreshDashboard(),
 				this.issueTable?.refresh(),
+				this.sessionTable?.refresh(),
 				this.todoTable?.refresh(),
 				this.meetingTable?.refresh(),
 				this.otherNoteTable?.refresh()
@@ -450,6 +461,7 @@ export class ProjectSingleView extends Component {
 				this.detailsSection?.selectProject(path),
 				this.timeTable?.selectProject(path),
 				this.issueTable?.selectProject(path),
+				this.sessionTable?.selectProject(path),
 				this.todoTable?.selectProject(path),
 				this.meetingTable?.selectProject(path),
 				this.otherNoteTable?.selectProject(path)
@@ -506,9 +518,17 @@ export class ProjectSingleView extends Component {
 				this.projectManager,
 				this.selectedProject
 			)
+			this.sessionTable = new SessionDashboardView(
+				this.sessionEl,
+				this.plugin,
+				this.timeTracker,
+				this.projectManager,
+				this.selectedProject
+			)
 
 			this.addChild(this.timeTable)
 			this.addChild(this.detailsSection)
+			this.addChild(this.sessionTable)
 			this.addChild(this.todoTable)
 			this.addChild(this.issueTable)
 			this.addChild(this.meetingTable)

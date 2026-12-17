@@ -23,7 +23,9 @@ import {
 } from '@/utils/utils';
 
 
-
+/**
+ * Time table display class for summarizing hours over specified periods of time
+ */
 
 export class TimeSummaryTable {
 
