@@ -150,16 +150,21 @@ export class MyProjectManager {
 		)
 	}
 
-	getProjectNameByPath(path: string | null): string | null {
-		if (path === null) {
-			return null;
+	getProjectNameByPath (path: string[]): string[];
+	getProjectNameByPath (path: string): string;
+	getProjectNameByPath (path: string | string[]): string | string[];
+	getProjectNameByPath (
+		path: string | string[]
+	): string | string[] {
+
+		const projects = this.getActiveProjects();
+
+		if (Array.isArray(path)) {
+			return path.map(p => projects.find(project => project.file.path === p)?.name ?? "Unknown")
+		} else {
+			return projects.find(p => p.file.path === path)?.name ?? "Unknown";
+
 		}
-
-		const project = this.getActiveProjects().find(
-			p => p.file.path === path
-		) ?? null;
-
-		return project?.name ?? null;
 	}
 
 	async goToProjectView(path: string) {

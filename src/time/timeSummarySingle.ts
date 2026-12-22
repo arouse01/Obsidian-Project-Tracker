@@ -25,9 +25,9 @@ import {
 	createProgressWheel,
 	TimeProgressBar
 } from '@/utils/utils';
-import {
-	TimeModal
-} from '@/time/timeModal'
+// import {
+	// TimeModal
+// } from '@/time/timeModal'
 import {
 	TimeSummaryTable
 } from '@/time/timeSummaryTable'
@@ -501,27 +501,10 @@ export class TimeSummarySingle extends Component {
 				// .setClass("button-larger")
 				.setClass("button-new")
 				.onClick(async () => {
-					if (this.sessionActive) {
-						new TimeModal(this.app, {
-							mode: 'stop',
-							session: {
-								projectName: this.selectedProject.name,
-								startTime: this.sessionActive.start
-							},
-							onSubmit: async (data) => {
-								await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
-								await this.updateSummaryData()
-							}
-						}).open();
+					if (activeSession) {
+						this.timeTracker.sessionHandler({ mode: "stop", session: activeSession })
 					} else {
-						new TimeModal(this.app, {
-							mode: 'start',
-							projectPath: this.selectedProject.file.path,
-							onSubmit: async (data) => {
-								await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
-								await this.updateSummaryData()
-							}
-						}).open();
+						this.timeTracker.sessionHandler({ mode: "start", projectPath: this.selectedProject.file.path })
 					}
 				})
 
@@ -530,15 +513,7 @@ export class TimeSummarySingle extends Component {
 				// .setClass("button-larger")
 				.setClass("button-new")
 				.onClick(async () => {
-
-					new TimeModal(this.app, {
-						mode: 'add',
-						projectPath: this.selectedProject.file.path,
-						onSubmit: async (data) => {
-							await this.timeTracker.handleTimeModalOutput(data, this.selectedProject);
-							await this.updateSummaryData()
-						}
-					}).open();
+					this.timeTracker.sessionHandler({ mode: "add", projectPath: this.selectedProject.file.path })
 				})
 
 			await this.updateActiveSessionIcon()

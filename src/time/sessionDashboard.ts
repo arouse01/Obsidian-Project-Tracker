@@ -81,7 +81,7 @@ export class SessionDashboardView extends Component {
 	// 	}
 	// };
 	private sortBy: SessionSort[] = [
-		{ field: "project", dir: "asc" }
+		{ field: "startTS", dir: "desc" }
 	];
 	private sortButtons = new Map<SessionColumnField, ButtonComponent>();
 
@@ -89,7 +89,7 @@ export class SessionDashboardView extends Component {
 
 	private sessionTableBodyEl!: HTMLTableSectionElement;
 	private summaryTable!: TimeSummaryTable;
-	private stopAllDiv!: HTMLDivElement;
+	// private stopAllDiv!: HTMLDivElement;
 
 	// private activeSessionMap = new Map<string, SessionData>();
 
@@ -301,8 +301,8 @@ export class SessionDashboardView extends Component {
 	async updateDashboard(): Promise<void> {
 		await this.updateSessionRows();
 		await this.summaryTable?.updateSummaryRows();
-		const activeSessions = await this.timeTracker.getActiveSessions()
-		this.stopAllDiv.toggleVisibility(activeSessions.length > 0)
+		// const activeSessions = await this.timeTracker.getActiveSessions()
+		// this.stopAllDiv.toggleVisibility(activeSessions.length > 0)
 	}
 
 	private getVisibleCols(): Array<
@@ -595,10 +595,12 @@ export class SessionDashboardView extends Component {
 			}
 		}*/
 
-		for (const [field,] of this.getVisibleCols()) {
+		for (const [field, column] of this.getVisibleCols()) {
 
 			const cell = row.createEl("td");
-
+			if (!column.centered) {
+				cell.addClass("left-align")
+			}
 			this.renderSessionCell(cell, field, session);
 		}
 
@@ -731,7 +733,8 @@ export class SessionDashboardView extends Component {
 							menu.addItem((item) => {
 								item.setTitle("Edit")
 									.onClick(async () => {
-										await this.timeTracker.editSession(session)
+										this.timeTracker.sessionHandler({ mode: "edit", session: session })
+										// await this.timeTracker.editSession(session)
 									});
 							});
 

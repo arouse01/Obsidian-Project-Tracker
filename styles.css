@@ -1100,7 +1100,8 @@ checkbox {
 
 input.hour-minute-field {
 	border: none;
-	padding: 0px;
+	padding: 4px 0px;
+	height: fit-content;
 }
 
 input.hour-minute-field:focus {

@@ -20,9 +20,12 @@ import {
 	NotificationType,
 	CreateAllocRequest,
 	MonthlyTimePlans,
-    ModalContext,
-    TimeModalOutput,
-    // CreateModalRequest
+	ModalContext,
+	TimeModalOutput,
+	// SessionAction,
+    SessionContext,
+    TimeModalInputContext,
+	// CreateModalRequest
 } from '@/utils/types';
 import {
 	getDateKey,
@@ -46,6 +49,8 @@ export class TimeTracker extends Events {
 	monthlyTimePlans!: MonthlyTimePlans;
 	private refreshInterval: number | undefined = undefined;
 
+	activeSessionMap: Map<string, SessionData> = new Map();
+
 	constructor(
 		private app: App,
 		private plugin: ProjectTrackerPlugin,
@@ -61,6 +66,8 @@ export class TimeTracker extends Events {
 		this.refreshInterval = window.setInterval(() => {
 			void this.checkTimeLimits();
 		}, 60000);
+
+		void this.updateActiveSessions();
 
 	}
 
@@ -219,7 +226,8 @@ export class TimeTracker extends Events {
 			projectPath: data.projectPath,
 			start: startTS,
 			end: endTS,
-			active: endTS === null
+			active: endTS === null,
+			note: data.note
 		}
 	}
 
@@ -275,6 +283,7 @@ export class TimeTracker extends Events {
 		this.trigger("time-tracker-updated");  // trigger an update of displays related to time tracking
 		await this.validatePeriodNotifications(getDateKey(undefined, "week"))
 		await this.validatePeriodNotifications(getDateKey(undefined, "month"))
+		await this.updateActiveSessions();
 	}
 
 	private _getSummarySessionsInRange(
@@ -338,68 +347,134 @@ export class TimeTracker extends Events {
 		note?: string
 	): SessionData[] {
 		// if projectPath is null, then stop all running projects, otherwise just stop the ones for the specified project
+		let changed = false;
 
-		return sessions.map(session => {
+		const updatedSessions = sessions.map(session => {
 
 			const projMatch =
 				projectPath === undefined ||
 				session.projectPath === projectPath;
 
 			if (projMatch && session.end === null) {
+				changed = true;
 				return {
 					...session,
 					end: stopTime,
 					active: false,
-					note: note
+					note: note ?? session.note
 				};
 			}
 
 			return session;
 
 		});
+
+		return changed ? updatedSessions : sessions;
 	}
+
+	async updateActiveSessions (): Promise<void> {
+		const activeSessions = await this.getActiveSessions();
+		this.activeSessionMap = new Map(
+			activeSessions.map(session => [session.projectPath, session])
+		);
+	}
+
+	sessionHandler (
+		context: SessionContext
+	) {
+
+		let options: TimeModalInputContext
+		// let projectPath: string | string[];
+		switch (context.mode) {
+			case "stopAll": {
+				const projectPath = context.sessions.map(project => project.projectPath)
+				const projectName = this.projectManager.getProjectNameByPath(projectPath)
+				options = {
+					mode: context.mode,
+					sessions: context.sessions,
+					projectNames: projectName
+				}
+				break
+			}
+			case "add":
+			case "start": {
+				const projectPath = context.projectPath;
+				const projectName = this.projectManager.getProjectNameByPath(projectPath)
+				options = {
+					mode: context.mode,
+					projectPath: context.projectPath,
+					projectName: projectName
+				}
+				break;
+			}
+			case "stop":
+			case "edit": {
+				const projectPath = context.session.projectPath
+				const projectName = this.projectManager.getProjectNameByPath(projectPath)
+				options = {
+					mode: context.mode,
+					session: context.session,
+					projectName: projectName
+				}
+				break
+			}
+				
+		}
+	
+		new TimeModal(
+			this.app,
+			options,
+			async data => await this.handleTimeModalOutput(data)
+		).open();
+
+		
+	}
+
 
 	async handleTimeModalOutput (
 		data: TimeModalOutput,
-		project?: ProjectInfo
+		// project?: ProjectInfo
 	) {
 		const mode = data.mode;
 
 		switch (mode) {
-			case 'start':
+			case 'start': {
+				const project = this.projectManager.getProjectInfoByPath(data.projectPath)!
 				await this.startProjectSession(
-					project!,
-					data.timestamp,
+					project,
+					data.timestampStart,
 					undefined,
 					data.noteText
 				);
 				break;
-
-			case 'stop':
+			}
+			case 'stop': {
+				const project = this.projectManager.getProjectInfoByPath(data.projectPath)!
 				await this.stopSessions(
-					data.timestamp,
+					data.timestampStop,
 					project,
 					data.noteText
 				)
 				break
-
-			case 'stopAll':
+			}
+			case 'stopAll': { 
 				await this.stopSessions(
-					data.timestamp,
+					data.timestampStop,
 					undefined,
 					data.noteText);
 				break
-
-			case 'add':
+			}
+			case 'add': {
+				const project = this.projectManager.getProjectInfoByPath(data.projectPath)!
 				await this.addCompleteSession(
-					project!,
+					project,
 					data.timestampStart,
 					data.timestampStop,
 					data.noteText
 				);
 				break
-
-			case 'edit':
+			}
+			case 'edit': {
 				await this.saveEditedSession(
 					data.id,
 					data.timestampStart,
@@ -407,7 +482,10 @@ export class TimeTracker extends Events {
 					data.noteText
 				);
 				break
+			}
 		}
+
+		this.trigger("time-tracker-updated");  // trigger an update of displays related to time tracking
 	}
 
 	private _getCurrentWeekDates(
@@ -462,7 +540,6 @@ export class TimeTracker extends Events {
 	}
 
 	async getActiveSessions(): Promise<SessionData[]> {
-
 		const sessions = await this._loadSessions();
 		return this._findActiveSessions(sessions)
 
@@ -507,7 +584,7 @@ export class TimeTracker extends Events {
 		});
 
 		await this._saveSessions(sessions);
-
+		await this.updateActiveSessions();
 	}
 
 	async stopSessions(
@@ -543,7 +620,7 @@ export class TimeTracker extends Events {
 
 
 		await this._saveSessions(sessions);
-
+		await this.updateActiveSessions();
 	}
 
 	async addCompleteSession(
@@ -574,7 +651,7 @@ export class TimeTracker extends Events {
 
 	}
 
-	async editSession (
+/*	async editSession (
 		session: SessionData
 	): Promise<void> {
 		
@@ -586,7 +663,7 @@ export class TimeTracker extends Events {
 				// await this.saveEditedSession(data.id, startTS, endTS, note);
 			}
 		}).open();
-	}
+	}*/
 
 	async saveEditedSession (
 		id: string,
@@ -605,10 +682,10 @@ export class TimeTracker extends Events {
 			throw new Error(`Session with ID ${id} not found`)
 		}
 
-		const targetSession = sessions[index]!
-		targetSession.note = note;
-		targetSession.start = startTS;
-		targetSession.end = stopTS;
+		// const targetSession = sessions[index]!
+		sessions[index]!.note = note;
+		sessions[index]!.start = startTS;
+		sessions[index]!.end = stopTS;
 	
 		
 		await this._saveSessions(sessions);

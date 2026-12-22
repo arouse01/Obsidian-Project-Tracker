@@ -4,7 +4,12 @@ import {
 	Notice,
 	Setting
 } from 'obsidian';
-import { SessionAction, SessionContext } from '@/utils/types';
+import {
+	SessionAction,
+	// SessionContext,
+	TimeModalInputContext,
+	TimeModalOutput
+} from '@/utils/types';
 
 export type TimeModalField =
 	| "startDisplay"
@@ -14,11 +19,11 @@ export type TimeModalField =
 	| "note"
 
 const TIME_MODAL_FIELDS: Record<SessionAction, TimeModalField[]> = {
-	start: ["startTS", "note"],
+	start: ["startDisplay", "startTS", "note"],
 	stop: ["startDisplay", "stopTS", "duration", "note"],
 	stopAll: ["startDisplay", "stopTS", "note"],
-	add: ["startTS", "stopTS", "duration", "note"],
-	edit: ["startTS", "stopTS", "duration", "note"]
+	add: ["startDisplay", "startTS", "stopTS", "duration", "note"],
+	edit: ["startDisplay", "startTS", "stopTS", "duration", "note"]
 }
 
 
@@ -29,21 +34,46 @@ interface durationFields {
 
 export class TimeModal extends Modal {
 
+	/** 
+	 *	 ┌────────────────────────────────────┐
+	 *	 │       Session started at:          │
+	 *	 │       YYYY-MM-ddThh:mm (prj)       │
+	 *	 │                                    │
+	 *	 │ Start at     Stop at      Duration │
+	 *	 │ [___________][___________][______] │
+	 *	 │                                    │
+	 *	 │ Desc                               │
+	 *	 │ [________________________________] │
+	 *	 │                                    │
+	 *	 │                   [ OK ][ Cancel ] │
+	 *	 └────────────────────────────────────┘
+	 *
+	 *
+	 * 
+	 */
+
+	private options: TimeModalInputContext;
+	private onSubmit;
+
 	private timestampStartInput!: HTMLInputElement;
 	private timestampStopInput!: HTMLInputElement;
 	private durationInputHour!: HTMLInputElement;
 	private durationInputMinute!: HTMLInputElement;
-	private noteInput!: HTMLInputElement;
+	private noteInput!: HTMLTextAreaElement;
+
 
 	// store startTime as separate from field because in some modes start time doesn't get its own field but we still need the value to calculate duration
 	private startTime: Date | undefined;  
 
 	constructor(
 		app: App,
-		private options: SessionContext
+		options: TimeModalInputContext,
+		onSubmit: (data:TimeModalOutput) => Promise<void>
 
 	) {
 		super(app);
+		this.options = options;
+		this.onSubmit = onSubmit;
 	}
 
 	onOpen() {
@@ -59,18 +89,19 @@ export class TimeModal extends Modal {
 		if (fields.includes("startDisplay")) {
 			this.buildStartTimeDisplay(form)
 		}
-		
+
+		const timeDiv = form.createDiv({ cls: "issue-form control-row center-align" })
 
 		if (fields.includes("startTS")) {
-			this.timestampStartInput = this.createTimestampField(form, "start", this.options.mode !== "add")
+			this.timestampStartInput = this.createTimestampField(timeDiv, "start", this.options.mode !== "add")
 		}
 
 		if (fields.includes("stopTS")) {
-			this.timestampStopInput = this.createTimestampField(form, "stop", this.options.mode !== "add")
+			this.timestampStopInput = this.createTimestampField(timeDiv, "stop", this.options.mode !== "add")
 		}
 
 		if (fields.includes("duration")) {
-			const { hour, minute } = this.createDurationField(form)!
+			const { hour, minute } = this.createDurationField(timeDiv)!
 			this.durationInputHour = hour;
 			this.durationInputMinute = minute;
 			this.updateDurationFromStopTimestamp()
@@ -92,46 +123,60 @@ export class TimeModal extends Modal {
 	}
 
 	buildStartTimeDisplay (parent: HTMLElement): void {
-		if (this.options.mode === "stop") {
-			const infoText = parent.createDiv();
-			infoText.addClass("time-modal-secondary");
-			infoText.setText(`Session started at:`)
-			infoText.createEl("br");
-			this.startTime = new Date(this.options.session.startTime);
-			const localStartTime = this.getDateTimeLocalValue(this.startTime)
-
-			infoText.appendText(`${localStartTime} (${this.options.session.projectName})`)
-		} else if (this.options.mode === "stopAll") {
-			const infoText = parent.createDiv();
-			infoText.addClass("time-modal-secondary");
-			infoText.setText(`Sessions started at:`)
-
-			const tableEl = infoText.createEl('table', {cls: 'summary-section'});
-
-			const tableHeaderEl = tableEl.createEl('thead');
-			const headerRowEl = tableHeaderEl.createEl('tr');
-			headerRowEl.createEl('th', { text: 'Project' });
-			headerRowEl.createEl('th', { text: 'Time' });
-
-			const tableBodyEl = tableEl.createEl('tbody');
-			for (const session of this.options.sessions) {
-				const row = tableBodyEl.createEl('tr');
-
-				const projectCell = row.createEl('td');
-				const timeCell = row.createEl('td');
-
-
-				projectCell.setText(session.projectName);
-				timeCell.setText(this.getDateTimeLocalValue(new Date(session.startTime)))
+		const infoText = parent.createDiv();
+		infoText.addClass("time-modal-secondary");
+		switch (this.options.mode) {
+			case "start": {
+				infoText.setText(`New session for ${this.options.projectName}`)
+				break
 			}
-		} else {
-			return
+			case "stop": {
+				// display session start time
+				infoText.setText(`Session started at:`)
+				infoText.createEl("br");
+				this.startTime = new Date(this.options.session.start);
+				const localStartTime = this.getDateTimeLocalValue(this.startTime)
+
+				infoText.appendText(`${localStartTime} (${this.options.projectName})`)
+				break
+			}
+			case "stopAll": {
+				// display session start times in table
+				infoText.setText(`Sessions started at:`)
+
+				const tableEl = infoText.createEl('table', { cls: 'summary-section' });
+				const tableHeaderEl = tableEl.createEl('thead');
+				const headerRowEl = tableHeaderEl.createEl('tr');
+				headerRowEl.createEl('th', { text: 'Project' });
+				headerRowEl.createEl('th', { text: 'Time' });
+
+				const options = this.options
+				const tableBodyEl = tableEl.createEl('tbody');
+				this.options.sessions.forEach((session, index) => {
+					const row = tableBodyEl.createEl('tr');
+
+					const projectCell = row.createEl('td');
+					const timeCell = row.createEl('td');
+
+					const projectName = options.projectNames[index]!
+
+					projectCell.setText(projectName);
+					timeCell.setText(this.getDateTimeLocalValue(new Date(session.start)))
+
+				})
+				break
+			}
+			case "add": {
+				infoText.setText(`Adding completed session for ${this.options.projectName}`)
+				break
+			}
+			case "edit": {
+				infoText.setText(`Editing session for ${this.options.projectName}`)
+				break
+			}
 		}
 
-		
-		
 
-	
 	}
 
 	buildTimestampField(parent: HTMLElement): void {
@@ -172,13 +217,13 @@ export class TimeModal extends Modal {
 		}
 	}
 
-	createTimestampField(parent: HTMLElement, mode: "start" | "stop", fillCurrent: boolean = false): HTMLInputElement {
+	createTimestampField(parent: HTMLElement, fieldMode: "start" | "stop", fillCurrent: boolean = false): HTMLInputElement {
 		// mode is whether to create the Start field or the End field
 		// this.options.mode is whether the modal window being created is for 
 
-		const fieldDiv = parent.createDiv();
+		const fieldDiv = parent.createDiv({cls: "progress-section"});
 		let labelText: string
-		switch (mode) {
+		switch (fieldMode) {
 			case "start":
 				labelText = "Start at"
 				break;
@@ -189,24 +234,26 @@ export class TimeModal extends Modal {
 
 		fieldDiv.createEl("label", { text: labelText });
 		const field = fieldDiv.createEl("input", { type: "datetime-local" });
+		// field.setCssStyles({ width: "180px" })
 		if (fillCurrent) {
 			field.value = this.getDateTimeLocalValue(new Date());
 		}
 		if (this.options.mode === "edit") {
 			// for edit mode, set values and attach event listeners
-			if (mode === "start") {
+			if (fieldMode === "start") {
 				field.value = this.getDateTimeLocalValue(this.options.session.start)
 			} else {
 				field.value = this.getDateTimeLocalValue(this.options.session.end)
 			}
 		}
-		if (mode === "start" && this.options.mode !== "start") {
+		if (fieldMode === "start" && this.options.mode !== "start") {
 			// we don't need to trigger anything if we're in start mode because there's no duration to calculate
+			this.startTime = new Date(field.value)
 			field.addEventListener("change", () => {
 				this.startTime = new Date(field.value)
 				this.updateDurationFromStopTimestamp()
 			})
-		} else if (mode === "stop") {
+		} else if (fieldMode === "stop") {
 			// in Stop mode, update this.startTime every time the start timestamp field is updated
 			field.addEventListener("change", () => {
 				this.updateDurationFromStopTimestamp()
@@ -225,10 +272,10 @@ export class TimeModal extends Modal {
 		}
 		*/
 
-		const fieldDiv = parent.createDiv();
-		fieldDiv.createEl("label", { text: "Duration" });
+		const fieldDiv = parent.createDiv({ cls: "progress-section" });
+		fieldDiv.createEl("label", { text: "Duration", cls: "center-align" });
 
-		const durationDiv = parent.createDiv({ cls: "hour-minute-box" });
+		const durationDiv = fieldDiv.createDiv({ cls: "hour-minute-box center-align" });
 		const hoursField = durationDiv.createEl("input", { type: "text", cls: "hour-minute-field", value: "hh" });
 		hoursField.inputMode = "numeric";
 		// hoursField.maxLength = 3
@@ -297,15 +344,22 @@ export class TimeModal extends Modal {
 		return { hour: hoursField, minute: minutesField }
 	}
 
-	buildNoteField(parent: HTMLElement): HTMLInputElement {
+	buildNoteField(parent: HTMLElement): HTMLTextAreaElement {
 		const fieldDiv = parent.createDiv();
 		let labelText: string
 		labelText = "Description (optional)"
 
 
 		fieldDiv.createEl("label", { text: labelText });
-		const field = fieldDiv.createEl("input", { type: "text" });
-		
+		const field = fieldDiv.createEl("textarea", {attr: {rows: "3"} });
+		// field.setCssStyles({ height: "64px" })
+
+		if (
+			this.options.mode === "edit" || 
+			this.options.mode === "stop"
+		) {
+			field.value = this.options.session.note ?? ""
+		}
 		return field;
 	}
 	/*private durationStringtoMs(value: string): number | null {
@@ -386,7 +440,7 @@ export class TimeModal extends Modal {
 					.setButtonText("OK")
 					.setCta()
 					.onClick(async () => {
-						const noteText = this.noteInput.getText()
+						const noteText = this.noteInput.value
 						switch (this.options.mode) {
 							case "start": {
 								const timestamp = new Date(this.timestampStartInput.value)
@@ -396,10 +450,11 @@ export class TimeModal extends Modal {
 									return;
 								}
 
-								await this.options.onSubmit({
+								await this.onSubmit({
 									mode: this.options.mode,
-									timestamp: timestamp,
-									noteText: noteText
+									timestampStart: timestamp,
+									noteText: noteText,
+									projectPath: this.options.projectPath
 								});
 								break;
 							}
@@ -414,7 +469,7 @@ export class TimeModal extends Modal {
 								let tooLong: boolean = false;
 								// if we're stopping a session(s), sessionStart has to have a value. Can't stop a session with no start time!
 								
-								const sessionStart = new Date(this.options.session.startTime);
+								const sessionStart = new Date(this.options.session.start);
 								if (timestamp <= sessionStart) {
 									new Notice(
 										"Stop time must be after the session start time."
@@ -432,9 +487,10 @@ export class TimeModal extends Modal {
 										return;
 									}
 								}
-								await this.options.onSubmit({
+								await this.onSubmit({
 									mode: this.options.mode,
-									timestamp: timestamp,
+									projectPath: this.options.session.projectPath,
+									timestampStop: timestamp,
 									noteText: noteText
 								});
 								break;
@@ -450,7 +506,7 @@ export class TimeModal extends Modal {
 								let tooLong = 0;
 								// if we're stopping a session(s), sessionStart has to have a value. Can't stop a session with no start time!
 								for (const session of this.options.sessions) {
-									const sessionStart = new Date(session.startTime);
+									const sessionStart = new Date(session.start);
 									if (timestamp <= sessionStart) {
 										new Notice(
 											"Stop time must be after the session start time."
@@ -468,9 +524,9 @@ export class TimeModal extends Modal {
 										return;
 									}
 								}
-								await this.options.onSubmit({
+								await this.onSubmit({
 									mode: this.options.mode,
-									timestamp: timestamp,
+									timestampStop: timestamp,
 									noteText: noteText
 								});
 
@@ -491,8 +547,9 @@ export class TimeModal extends Modal {
 									return;
 								}
 
-								await this.options.onSubmit({
+								await this.onSubmit({
 									mode: this.options.mode,
+									projectPath: this.options.projectPath,
 									timestampStart: startTime,
 									timestampStop: stopTime,
 									noteText: noteText
@@ -514,7 +571,7 @@ export class TimeModal extends Modal {
 								// 	return;
 								// }
 
-								await this.options.onSubmit({
+								await this.onSubmit({
 									mode: this.options.mode,
 									id: this.options.session.id,
 									timestampStart: startTime,

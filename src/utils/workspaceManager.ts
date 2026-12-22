@@ -1,33 +1,43 @@
 import {
 	Plugin,
 	Workspace,
-	Command,
-    DataAdapter,
-    WorkspaceLeaf,
-    Notice
+	DataAdapter,
+	WorkspaceLeaf,
+	Notice
 } from 'obsidian';
-import { CreateModalRequest, ModalContext, SavedWorkspace, WorkspaceNode, WorkspacesData } from './types';
+import {
+	CreateModalRequest,
+	ModalContext,
+	SavedWorkspace,
+	WorkspaceNode,
+	WorkspacesData
+} from './types';
 import { GenericModal } from './genericModal';
+/**
+ * Command is *not* imported here because the inspector doesn't view usage in the module augmentation below as a 'real' use of Command and flags it as
+ * an unnecessary import, even if we try to import as a type. Instead we do an inline type import in the augmentation itself (`import("obsidian").Command`)
+*/
+// import type { Command } from 'obsidian'
 
-
-/*
-/  This script is built on top of Obsidian's built-in Workspaces plugin, but only a small part actually requires 
-/  functionality from that plugin (the workspaces editor window). That part uses the "Manage workspace layouts"
-/  command, but that step is behind a check that the Workspaces plugin is present.
+/**
+ * This script is built on top of Obsidian's built-in Workspaces plugin, but only a small part actually requires 
+ * functionality from that plugin (the workspaces editor window). That part uses the "Manage workspace layouts"
+ * command, but that step is behind a check that the Workspaces plugin is present.
 */
 
-/* 
-/  The following is not strictly required for functionality of the plugin, but so the IDE doesn't complain
-/  about trying to access `this.plugin.app.commands` when we're trying to open the Workspaces plugin built-in 
-/  "manage workspace layouts" modal
+
+/** 
+ *  The following is not strictly required for functionality of the plugin, but so the IDE doesn't complain
+ *  about trying to access `this.plugin.app.commands` when we're trying to open the Workspaces plugin built-in 
+ *  "manage workspace layouts" modal
 */
 
 declare module 'obsidian' {
 	interface App {
 		commands: {
-			commands: Record<string, Command>;
+			commands: Record<string, import("obsidian").Command>;
 			executeCommandById (commandId: string): boolean;
-			listCommands (): Command[];
+			listCommands (): import("obsidian").Command[];
 		};
 	}
 }

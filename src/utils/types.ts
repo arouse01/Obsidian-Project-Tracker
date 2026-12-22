@@ -153,18 +153,21 @@ export type DateKey = string;
 // for modal window
 export type TimeModalOutput = | {
 	mode: "start";
-	timestamp: Date,
+	projectPath: string,
+	timestampStart: Date,
 	noteText?: string
 } | {
 	mode: "stop";
-	timestamp: Date,
+	projectPath: string,
+	timestampStop: Date,
 	noteText?: string
 } | {
 	mode: "stopAll";
-	timestamp: Date,
+	timestampStop: Date,
 	noteText?: string
 } | {
 	mode: "add";
+	projectPath: string,
 	timestampStart: Date,
 	timestampStop: Date,
 	noteText?: string
@@ -172,31 +175,51 @@ export type TimeModalOutput = | {
 	mode: "edit";
 	id: string,
 	timestampStart: Date,
-	timestampStop: Date | null,
+	timestampStop: Date | null,  // in case we're editing an unfinished session
 	noteText?: string
 }
 
-export type SessionContext = {
+
+export type SessionContext =
+	{
 	mode: "start";
 	projectPath: string;
-	onSubmit: (data: TimeModalOutput) => Promise<void>;
 } | {
 	mode: "stop";
-	session: ActiveSessionDisplay;
-	onSubmit: (data: TimeModalOutput) => Promise<void>;
+	session: SessionData;
 } | {
 	mode: "stopAll";
-	sessions: ActiveSessionDisplay[];
-	onSubmit: (data: TimeModalOutput) => Promise<void>;
+	sessions: SessionData[];
 } | {
 	mode: "add";
 	projectPath: string;
-	onSubmit: (data: TimeModalOutput) => Promise<void>;
 } | {
 	mode: "edit";
 	session: SessionData;
-	onSubmit: (data: TimeModalOutput) => Promise<void>;
-}
+	}
+
+export type TimeModalInputContext =
+	{
+		mode: "start";
+		projectPath: string;
+		projectName: string;
+	} | {
+		mode: "stop";
+		session: SessionData;
+		projectName: string,
+	} | {
+		mode: "stopAll";
+		sessions: SessionData[];
+		projectNames: string[]
+	} | {
+		mode: "add";
+		projectPath: string;
+		projectName: string;
+	} | {
+		mode: "edit";
+		session: SessionData;
+		projectName: string;
+	}
 
 export type SessionAction = SessionContext["mode"];
 
@@ -223,7 +246,8 @@ export interface SessionData {
 
 export interface ActiveSessionDisplay {
 	projectName: string,
-	startTime: Date
+	startTime: Date,
+	note?: string
 }
 
 export interface TimeSummary {

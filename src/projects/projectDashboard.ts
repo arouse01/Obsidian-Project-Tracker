@@ -27,7 +27,7 @@ import {
     TableColumn,
     updateSortButtons
 } from '@/utils/tableFunctions';
-import { TimeModal } from '@/time/timeModal';
+// import { TimeModal } from '@/time/timeModal';
 import { TimeSummaryTable } from '@/time/timeSummaryTable';
 import { TimeTracker } from '@/time/timeTracker';
 import { TodoManager } from '@/todos/todoTracker';
@@ -36,9 +36,10 @@ import {
     CreateModalRequest,
     ModalContext,
     ProjectInfo,
+    // SessionContext,
     // ProjectStatus,
     // RawTimeSession,
-    SessionData,
+    // SessionData,
     TimeSummaryStore
 } from '@/utils/types';
 import {
@@ -96,13 +97,10 @@ export class ProjectDashboardView extends Component {
 
 	// private filterOptions = new Map<ProjectStatusFilter, ButtonComponent>();
 
-	private activeSessionMap = new Map<string, SessionData>();
+	// private activeSessionMap = new Map<string, SessionData>();
 
 	private refreshInterval: number | null = null;
 
-	// private dayTimeSumByPath = new Map<string, TimeSummary>
-	// private dayTimeSumByClient = new Map<string, TimeSummary>
-	// private weekTimeSumByPath = new Map<string, TimeSummary>
 
 	private timeSummaries: TimeSummaryStore = {
 		day: {
@@ -121,21 +119,6 @@ export class ProjectDashboardView extends Component {
 			total: 0
 		}
 	};
-	// private dayTimeByPath = new Map<string, number>
-	// private dayTimeByClient = new Map<string, number>
-	// private weekTimeByPath = new Map<string, number> 
-	// private weekTimeByClient = new Map<string, number>
-	// private monthTimeByPath = new Map<string, number>
-	// private monthTimeByClient = new Map<string, number> 
-
-	// private dayStart = window.moment()
-	// 	.startOf("day")
-	// 	.toDate();
-	// private dayEnd = window.moment()
-	// 	.endOf("day")
-	// 	.toDate();
-	// private daySummaryTotals!: TimeSummary[];
-	// private singleProjectDashboard: ProjectSingleView | undefined
 
 	private collapsedGroups = new Set<string>();  // which groups are collapsed in the table
 
@@ -163,10 +146,6 @@ export class ProjectDashboardView extends Component {
 	getIcon(): string {
 		return 'folder-open-dot';
 	}
-
-	// setSingleProjectView(viewer: ProjectSingleView) {
-	// 	this.singleProjectDashboard = viewer
-	// }
 
 	onload(): void {
 		this.registerEvent(
@@ -249,35 +228,22 @@ export class ProjectDashboardView extends Component {
 
 		this.stopAllDiv = controlSection.createDiv({ cls: "summary-controls" })
 		this.stopAllDiv.createDiv({ text: "Active sessions: ", cls: "font-size-12" })
-		// this.stopAllDiv.setCssStyles({ fontSize: "small" })
+
 		new ButtonComponent(this.stopAllDiv)
 			.setButtonText("Stop all")
 			.setClass("font-size-12")
 			.onClick(async () => {
 				await this.timeTracker.stopSessions()
 			})
-			// .buttonEl.setCssStyles({ fontSize: "small" })
+
 		new ButtonComponent(this.stopAllDiv)
 			.setButtonText("Stop all at...")
 			.setClass("font-size-12")
 			.onClick(async () => {
-
 				const activeSessions = await this.timeTracker.getActiveSessions()
-				const sessionDisplayInfo = activeSessions.map(session => {
-					const project = this.projectManager.getProjectInfoByPath(session.projectPath);
-					return {
-						projectName: project?.name ?? "missing",
-						startTime: session.start
-					}
-				})
-				new TimeModal(this.app, {
-					mode: 'stopAll',
-					sessions: sessionDisplayInfo,
-					onSubmit: async data => this.timeTracker.handleTimeModalOutput(data)
-				}).open();
-
+				this.timeTracker.sessionHandler({ mode: 'stopAll', sessions: activeSessions })
 			})
-			// .buttonEl.setCssStyles({ fontSize: "small" })
+
 	
 
 		
@@ -678,8 +644,8 @@ export class ProjectDashboardView extends Component {
 	): number {
 		switch (field) {
 			case "sessionStatus": {
-				const statusA = this.activeSessionMap.get(a.file.path)?.projectPath ?? "";
-				const statusB = this.activeSessionMap.get(b.file.path)?.projectPath ?? "";
+				const statusA = this.timeTracker.activeSessionMap.get(a.file.path)?.projectPath ?? "";
+				const statusB = this.timeTracker.activeSessionMap.get(b.file.path)?.projectPath ?? "";
 				return statusA.localeCompare(statusB);
 			}
 
@@ -870,11 +836,12 @@ export class ProjectDashboardView extends Component {
 
 	}
 
-	private async updateSummaryVars() {
-		const activeSessions = await this.timeTracker.getActiveSessions();
-		this.activeSessionMap = new Map(
-			activeSessions.map(session => [session.projectPath, session])
-		);
+	private async updateSummaryVars () {
+		await this.timeTracker.updateActiveSessions()
+		// const activeSessions = await this.timeTracker.getActiveSessions();
+		// this.activeSessionMap = new Map(
+		// 	activeSessions.map(session => [session.projectPath, session])
+		// );
 
 		this.timeSummaries = await this.timeTracker.getCurrentTimeSummaries();
 		
@@ -948,7 +915,7 @@ tags:
 		project: ProjectInfo,
 		groupPos: GroupPosition
 	): void {
-		const activeSession = this.activeSessionMap.get(project.file.path);
+		const activeSession = this.timeTracker.activeSessionMap.get(project.file.path);
 
 		switch (field) {
 			case "collapse":
@@ -1135,20 +1102,6 @@ tags:
 						.onClick(async (event) => {
 							event.preventDefault();
 							await this.trackerView.goToProjectView(project.file.path)
-							// void this.trackerView.switchTab("Single Project");
-							// await this.singleProjectDashboard?.changeSelectedProject(project.file.path)
-							// const existingLeaf = this.app.workspace.getLeavesOfType(
-							// 	"markdown"
-							// ).find(leaf => {
-							// 	const view = leaf.view;
-							// 	return view.getState().file === project.file.path;
-							// });
-
-							// if (existingLeaf) {
-							// 	void this.app.workspace.revealLeaf(existingLeaf);
-							// } else {
-							// 	void this.app.workspace.getLeaf(false).openFile(project.file);
-							// }
 
 						});
 					
@@ -1228,59 +1181,20 @@ tags:
 					menu.addItem((item) => {
 						item.setTitle(activeSession ? "Stop at" : "Start at")
 							.onClick(async () => {
+								// let options: SessionContext;
 								if (activeSession) {
-									new TimeModal(this.app, {
-										mode: 'stop',
-										session: {
-											projectName: project.name,
-											startTime: activeSession.start
-										},
-										onSubmit: async data => {
-											await this.timeTracker.handleTimeModalOutput(data, project)
-											// await this.timeTracker.stopSessions(
-											// 	data.timestamp,
-											// 	project,
-											// 	data.noteText
-											// );
-											void this.updateProjectTableRows()
-										}
-									}).open();
+									this.timeTracker.sessionHandler({mode: "stop", session: activeSession})
 								} else {
-									new TimeModal(this.app, {
-										mode: 'start',
-										projectPath: project.file.path,
-										onSubmit: async (data) => {
-											await this.timeTracker.handleTimeModalOutput(data, project)
-											// await this.timeTracker.startProjectSession(
-											// 	project,
-											// 	data.timestamp,
-											// 	undefined,
-											// 	data.noteText
-											// );
-											void this.updateProjectTableRows()
-										}
-									}).open();
+									this.timeTracker.sessionHandler({ mode: "start", projectPath: project.file.path })
 								}
+
 							});
 					});
 
 					menu.addItem((item) => {
 						item.setTitle("Add session")
 							.onClick(async () => {
-								new TimeModal(this.app, {
-									mode: 'add',
-									projectPath: project.file.path,
-									onSubmit: async (data) => {
-										await this.timeTracker.handleTimeModalOutput(data, project)
-										// await this.timeTracker.addCompleteSession(
-										// 	project,
-										// 	startTimestamp,
-										// 	stopTimestamp,
-										// 	noteText
-										// );
-										void this.updateProjectTableRows()
-									}
-								}).open();
+								this.timeTracker.sessionHandler({ mode: "add", projectPath: project.file.path })
 							});
 					});
 
@@ -1292,7 +1206,6 @@ tags:
 			
 				new ButtonComponent(cellDiv)
 					.setIcon("chevron-down")
-					// .setButtonText(activeSession ? "Stop at" : "Start at")
 					.setClass("dashboard")
 					.onClick((event: MouseEvent) => {
 						// event.preventDefault();
@@ -1314,53 +1227,25 @@ tags:
 						menu.addItem((item) => {
 							item.setTitle(activeSession ? "Stop at" : "Start at")
 								.onClick(async () => {
+									// let options: SessionContext
+
 									if (activeSession) {
-										new TimeModal(this.app, {
-											mode: 'stop',
-											session: {
-												projectName: project.name,
-												startTime: activeSession.start
-											},
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project)
-												// await this.timeTracker.stopSessions(
-												// 	timestamp,
-												// 	project,
-												// 	noteText
-												// );
-												void this.updateProjectTableRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "stop", session: activeSession })
+
 									} else {
-										new TimeModal(this.app, {
-											mode: 'start',
-											projectPath: project.file.path,
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project)
-												// await this.timeTracker.startProjectSession(
-												// 	project,
-												// 	timestamp,
-												// 	undefined,
-												// 	noteText
-												// );
-												void this.updateProjectTableRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "start", projectPath: project.file.path })
+										
+
 									}
+									// new TimeModal(this.app, options).open();
 								});
 						});
 
 						menu.addItem((item) => {
 							item.setTitle("Add session")
 								.onClick(async () => {
-									new TimeModal(this.app, {
-										mode: 'add',
-										projectPath: project.file.path,
-										onSubmit: async (data) => {
-											await this.timeTracker.handleTimeModalOutput(data, project);
-											void this.updateProjectTableRows()
-										}
-									}).open();
+									this.timeTracker.sessionHandler({ mode: "add", projectPath: project.file.path })
+		
 								});
 						});
 
@@ -1526,7 +1411,7 @@ tags:
 	): void {
 
 		const activeCount = group.projects.filter(
-			project => this.activeSessionMap.has(project.file.path)).length;
+			project => this.timeTracker.activeSessionMap.has(project.file.path)).length;
 
 		switch (field) {
 			case "collapse":
@@ -1637,118 +1522,6 @@ tags:
 
 		}
 	}
-
-/*
-	private renderStopRowCell(
-		cell: HTMLTableCellElement,
-		field: ProjectColumnField,
-	): void {
-		
-		cell.addClass('summary-row')
-
-		switch (field) {
-			case "project":
-				{  // curly braces needed to avoid warning about "unexpected lexical declaration" because we're defining a const
-					cell.setText("All active projects")
-
-					break;
-				}
-
-			// case "hoursToday":
-			// 	{
-			// 		const dailyTimeSum = this.dayTimeSumByPath.get(project.file.path);
-			// 		const dailyTimeText = formatMinutesToDuration(dailyTimeSum?.totalMinutes ?? 0);
-			// 		cell.setText(dailyTimeText);
-
-
-			// 		break;
-			// 	}
-
-			// case 'hoursWeek':
-			// 	{
-			// 		const weekTimeSum = this.weekTimeSumByPath.get(project.file.path);
-			// 		const weekTimeText = formatMinutesToDuration(weekTimeSum?.totalMinutes ?? 0);
-			// 		cell.setText(weekTimeText);
-
-			// 		break;
-			// 	}
-
-			case 'sessionStart': {
-				const button = new ButtonComponent(cell)
-					.setButtonText("Stop all sessions")
-					// .setClass("")
-					.onClick(async () => {
-						await this.timeTracker.stopSessions()
-					})
-
-				button.buttonEl.addEventListener("contextmenu", (event) => {
-					event.preventDefault();
-
-					// right-click menu
-					const menu = new Menu();
-
-					menu.addItem((item) => {
-						item.setTitle("Stop at")
-							.onClick(async () => {
-								const activeSessions = await this.timeTracker.getActiveSessions()
-								const sessionDisplayInfo = activeSessions.map(session => {
-									const project = this.projectManager.getProjectInfoByPath(session.projectPath);
-									return {
-										projectName: project?.name ?? "missing",
-										startTime: session.start
-									}
-								})
-								new TimeModal(this.app, {
-									mode: 'stopAll',
-									sessions: sessionDisplayInfo,
-									onSubmit: async (timestamp: Date) => {
-
-										await this.timeTracker.stopSessions(timestamp);
-									}
-								}).open();
-
-							});
-						menu.showAtMouseEvent(event);
-					});
-				})
-
-				break;
-			}
-
-			case 'sessionOptions':
-				new ButtonComponent(cell)
-					.setButtonText("Stop at")
-					.onClick(async () => {
-						const activeSessions = await this.timeTracker.getActiveSessions()
-						const sessionDisplayInfo = activeSessions.map(session => {
-							const project = this.projectManager.getProjectInfoByPath(session.projectPath);
-							return {
-								projectName: project?.name ?? "missing",
-								startTime: session.start
-							}
-						})
-						new TimeModal(this.app, {
-							mode: 'stop',
-							session: sessionDisplayInfo[0]!,
-							onSubmit: async (timestamp: Date) => {
-
-								await this.timeTracker.stopSessions(timestamp);
-							}
-						}).open();
-
-
-					})
-
-				break;
-
-			default:
-				
-				break;
-
-			
-
-		}
-	}*/
 
 }
 

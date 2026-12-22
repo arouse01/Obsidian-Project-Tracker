@@ -18,7 +18,7 @@ import { NoteManager } from '@/notes/noteManager';
 import ProjectTrackerPlugin from '../main';
 import { SessionDashboardView } from '../time/sessionDashboard';
 
-const DASHBOARD_TABS = ["Time Entries", "Todos", "Issues", "Meeting notes", "Other project notes"] as const;
+const DASHBOARD_TABS = ["Todos", "Issues", "Time Entries", "Meeting notes", "Other project notes"] as const;
 type DashboardTab = typeof DASHBOARD_TABS[number];
 
 /**
@@ -270,11 +270,13 @@ export class ProjectSingleView extends Component {
 	}
 
 	async buildContentArea (parent: HTMLDivElement): Promise<void> {
-		this.sessionEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-session-dashboard" } })
+		
 		this.todoEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-todo-dashboard" } })
 		this.issueEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-issue-dashboard" } })
+		this.sessionEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-session-dashboard" } })
 		this.meetingEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-meetings-dashboard" } })
 		this.otherNoteEl = parent.createDiv({ cls: "single-project-section project-section", attr: { name: "single-project-notes-dashboard" } })
+		
 /*
 		this.projectDashboard = new ProjectDashboardView(
 			projectViewEl,
@@ -452,7 +454,7 @@ export class ProjectSingleView extends Component {
 
 	private async handleProjectChange(path: string): Promise <void> {
 		this.selectedProject = path;
-		this.projectTitle.setText(this.projectManager.getProjectNameByPath(path) ?? "")
+		this.projectTitle.setText(this.projectManager.getProjectNameByPath(this.selectedProject) ?? "")
 		if (this.detailsSection === undefined) {  // just check the details section, don't need to check them all
 			await this.initializeComponents()
 		}

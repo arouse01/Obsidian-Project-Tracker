@@ -621,7 +621,7 @@ export const SESSION_COLS = {
 		sortable: false,
 		groupable: false,
 		minWidth: "180px",
-		centered: true,
+		centered: false,
 		// tableGroup: "hours"
 	},
 	"sessionOptions": {

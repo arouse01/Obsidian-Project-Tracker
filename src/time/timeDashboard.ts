@@ -10,16 +10,17 @@ import {
 	normalizeWikiLink,
 	createStatusIcon,
 	createProgressWheel,
-    // dateKeyToDate,
-    getDateKey
+	// dateKeyToDate,
+	getDateKey
 } from '@/utils/utils';
 import {
 	ProjectInfo,
-	SessionData,
+	// SessionContext,
+	// SessionData,
 	TimeSummaryStore
 } from '@/utils/types'
 import { TimeTracker } from '@/time/timeTracker';
-import { TimeModal } from '@/time/timeModal';
+// import { TimeModal } from '@/time/timeModal';
 import { TIME_DASHBOARD_VIEW_TYPE } from '@/utils/constants'
 import {
 	TableColumn,
@@ -73,7 +74,7 @@ export class TimeDashboardView extends ItemView {
 	private stopAllDiv!: HTMLDivElement;
 	private refreshInterval: number | null = null;
 
-	private activeSessionMap = new Map<string, SessionData>();
+	// private activeSessionMap = new Map<string, SessionData>();
 
 	// private dayTimeSumByPath = new Map<string, TimeSummary>
 
@@ -191,21 +192,8 @@ export class TimeDashboardView extends ItemView {
 			.onClick(async () => {
 
 				const activeSessions = await this.timeTracker.getActiveSessions()
-				const sessionDisplayInfo = activeSessions.map(session => {
-					const project = this.projectManager.getProjectInfoByPath(session.projectPath);
-					return {
-						projectName: project?.name ?? "missing",
-						startTime: session.start
-					}
-				})
-				new TimeModal(this.app, {
-					mode: 'stopAll',
-					sessions: sessionDisplayInfo,
-					onSubmit: async (data) => {
-						await this.timeTracker.handleTimeModalOutput(data);
-						// await this.timeTracker.stopSessions(timestamp, undefined, noteText);
-					}
-				}).open();
+				
+				this.timeTracker.sessionHandler({ mode: 'stopAll', sessions: activeSessions })
 
 			})
 		const tableDiv = this.contentEl.createDiv({ cls: "dashboard font-size-12" })
@@ -328,11 +316,11 @@ export class TimeDashboardView extends ItemView {
 	}
 
 	async updateSummaries(): Promise<void> {
-		const activeSessions = await this.timeTracker.getActiveSessions();
-		this.activeSessionMap = new Map(
-			activeSessions.map(session => [session.projectPath, session])
-		);
-
+		// const activeSessions = await this.timeTracker.getActiveSessions();
+		// this.activeSessionMap = new Map(
+		// 	activeSessions.map(session => [session.projectPath, session])
+		// );
+		await this.timeTracker.updateActiveSessions()
 
 		this.timeSummaries = await this.timeTracker.getCurrentTimeSummaries();
 		
@@ -455,7 +443,7 @@ export class TimeDashboardView extends ItemView {
 		project: ProjectInfo,
 		// groupPos: GroupPosition
 	): void {
-		const activeSession = this.activeSessionMap.get(project.file.path);
+		const activeSession = this.timeTracker.activeSessionMap.get(project.file.path);
 
 		switch (field) {
 			case "sessionStatus":
@@ -582,37 +570,9 @@ export class TimeDashboardView extends ItemView {
 							item.setTitle(activeSession ? "Stop at" : "Start at")
 								.onClick(async () => {
 									if (activeSession) {
-										new TimeModal(this.app, {
-											mode: 'stop',
-											session: {
-												projectName: project.name,
-												startTime: activeSession.start
-											},
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project);
-												// await this.timeTracker.stopSessions(
-												// 	timestamp,
-												// 	project,
-												// 	noteText
-												// );
-												void this.updateTimeRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "stop", session: activeSession })
 									} else {
-										new TimeModal(this.app, {
-											mode: 'start',
-											projectPath: project.file.path,
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project);
-												// await this.timeTracker.startProjectSession(
-												// 	project,
-												// 	timestamp,
-												// 	undefined,
-												// 	noteText
-												// );
-												void this.updateTimeRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "start", projectPath: project.file.path })
 									}
 								});
 						});
@@ -620,20 +580,7 @@ export class TimeDashboardView extends ItemView {
 						menu.addItem((item) => {
 							item.setTitle("Add session")
 								.onClick(async () => {
-									new TimeModal(this.app, {
-										mode: 'add',
-										projectPath: project.file.path,
-										onSubmit: async (data) => {
-											await this.timeTracker.handleTimeModalOutput(data, project);
-											// await this.timeTracker.addCompleteSession(
-											// 	project,
-											// 	startTimestamp,
-											// 	stopTimestamp,
-											// 	noteText
-											// );
-											void this.updateTimeRows()
-										}
-									}).open();
+									this.timeTracker.sessionHandler({ mode: "add", projectPath: project.file.path })
 								});
 						});
 
@@ -666,34 +613,9 @@ export class TimeDashboardView extends ItemView {
 							item.setTitle(activeSession ? "Stop at" : "Start at")
 								.onClick(async () => {
 									if (activeSession) {
-										new TimeModal(this.app, {
-											mode: 'stop',
-											session: {
-												projectName: project.name,
-												startTime: activeSession.start
-											},
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project);
-												// await this.timeTracker.stopSessions(
-												// 	timestamp,
-												// 	project
-												// );
-												void this.updateTimeRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "stop", session: activeSession })
 									} else {
-										new TimeModal(this.app, {
-											mode: 'start',
-											projectPath: project.file.path,
-											onSubmit: async (data) => {
-												await this.timeTracker.handleTimeModalOutput(data, project);
-												// await this.timeTracker.startProjectSession(
-												// 	project,
-												// 	timestamp
-												// );
-												void this.updateTimeRows()
-											}
-										}).open();
+										this.timeTracker.sessionHandler({ mode: "start", projectPath: project.file.path })
 									}
 								});
 						});
@@ -701,19 +623,7 @@ export class TimeDashboardView extends ItemView {
 						menu.addItem((item) => {
 							item.setTitle("Add session")
 								.onClick(async () => {
-									new TimeModal(this.app, {
-										mode: 'add',
-										projectPath: project.file.path,
-										onSubmit: async (data) => {
-											await this.timeTracker.handleTimeModalOutput(data, project);
-											// await this.timeTracker.addCompleteSession(
-											// 	project,
-											// 	startTimestamp,
-											// 	stopTimestamp
-											// );
-											void this.updateTimeRows()
-										}
-									}).open();
+									this.timeTracker.sessionHandler({ mode: "add", projectPath: project.file.path })
 								});
 						});
 
@@ -797,31 +707,15 @@ export class TimeDashboardView extends ItemView {
 			}
 
 			case 'sessionOptions':
+
 				new ButtonComponent(cell)
 					.setButtonText(activeSession ? "Stop at" : "Start at")
 					.setClass("button")
 					.onClick(async () => {
 						if (activeSession) {
-							new TimeModal(this.app, {
-								mode: 'stop',
-								session: {
-									projectName: project.name,
-									startTime: activeSession.start
-								},
-								onSubmit: async (data) => {
-									await this.timeTracker.handleTimeModalOutput(data, project);
-									void this.updateTimeRows()
-								}
-							}).open();
+							this.timeTracker.sessionHandler({ mode: "stop", session: activeSession })
 						} else {
-							new TimeModal(this.app, {
-								mode: 'start',
-								projectPath: project.file.path,
-								onSubmit: async (data) => {
-									await this.timeTracker.handleTimeModalOutput(data, project);
-									void this.updateTimeRows()
-								}
-							}).open();
+							this.timeTracker.sessionHandler({ mode: "start", projectPath: project.file.path })
 						}
 
 
@@ -834,16 +728,8 @@ export class TimeDashboardView extends ItemView {
 					.setButtonText("Add session")
 					.setClass("button")
 					.onClick(async () => {
-						
-							new TimeModal(this.app, {
-								mode: 'add',
-								projectPath: project.file.path,
-								onSubmit: async (data) => {
-									await this.timeTracker.handleTimeModalOutput(data, project);
-									void this.updateTimeRows()
-								}
-							}).open();
-						}
+						this.timeTracker.sessionHandler({ mode: "add", projectPath: project.file.path })
+					}
 
 
 					)
@@ -1083,8 +969,8 @@ export class TimeDashboardView extends ItemView {
 	): number {
 		switch (field) {
 			case "sessionStatus": {
-				const statusA = this.activeSessionMap.get(a.file.path)?.projectPath ?? "";
-				const statusB = this.activeSessionMap.get(b.file.path)?.projectPath ?? "";
+				const statusA = this.timeTracker.activeSessionMap.get(a.file.path)?.projectPath ?? "";
+				const statusB = this.timeTracker.activeSessionMap.get(b.file.path)?.projectPath ?? "";
 				return statusA.localeCompare(statusB);
 			}
 
